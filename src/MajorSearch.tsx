@@ -4,7 +4,7 @@ import { loadReader, TOO_WEAK, type Match } from "./majors";
 
 const EXAMPLES = ["I want to be a nurse", "I want to make video games", "something with sharks"];
 
-export default function MajorSearch({ programs, chosen, choose, done }: { programs: Program[]; chosen: number | null; choose: (m: number) => void; done: () => void }) {
+export default function MajorSearch({ programs, chosen, choose, done }: { programs: Program[]; chosen: number | null; choose: (m: number | null) => void; done: () => void }) {
   const [text, setText] = useState("");
   const [share, setShare] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "reading" | "failed">("loading");
@@ -20,7 +20,7 @@ export default function MajorSearch({ programs, chosen, choose, done }: { progra
       const matches = await (await loadReader(programs, setShare)).read(words);
       const good = matches.filter((m) => m.score >= TOO_WEAK);
       setFound(good);
-      if (good.length) choose(good[0].program);
+      choose(good.length ? good[0].program : null);
       setState("ready");
     } catch { setState("failed"); }
   }

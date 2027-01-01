@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compare, ordinal, payFor, priceFor } from "../src/data.ts";
+import { readLink, writeLink } from "../src/link.ts";
 import { wordpiece } from "../src/wordpiece.ts";
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../public/data/${n}.json`, import.meta.url)));
@@ -40,4 +41,13 @@ test("the tokenizer matches the reference", () => {
   const vocab = new Map(readFileSync(new URL("../public/model/vocab.txt", import.meta.url), "utf8").split("\n").map((w, i) => [w.trim(), i]));
   const cases = JSON.parse(readFileSync(new URL("./tokenizer_cases.json", import.meta.url)));
   for (const [text, ids] of cases) assert.deepEqual(wordpiece(text, vocab), ids, text);
+});
+test("a shared link restores the view, and junk in a link is ignored", () => {
+  const view = { mode: "pay", band: 0, homeId: 170976, admit: 0.5, major: "5138", adjust: true, openId: 215062, saved: [122755, 215062] };
+  assert.deepEqual(readLink(writeLink(view)), view);
+  assert.equal(writeLink(readLink("?income=99&show=x&home=abc&saved=1-2&major=<b>&admit=7")), "/");
+});
+test("colleges that closed or are closing are left out", () => {
+  const closed = JSON.parse(readFileSync(new URL("./closed.json", import.meta.url))).colleges;
+  for (const c of colleges) assert.ok(!closed[c.id], c.name);
 });

@@ -72,4 +72,4 @@ async function download(r: Response, onProgress: (share: number) => void) {
 }
 
 /** Below this the closest program is usually unrelated, so the app says it can't tell. */
-export const TOO_WEAK = 0.33;
+export const TOO_WEAK = 0.42;

@@ -85,7 +85,7 @@ export default function PriceMap(p: Props) {
       if (x < 30 || y < 26 || x > w - 30 || y > h - 12) continue;
       const forced = c.id === home.id || c.id === active;
       if (!forced && (x > w - 60 && y < 110 || taken.some(([tx, ty, reach]) => Math.abs(tx - x) < reach && Math.abs(ty - y) < 31))) continue;
-      if (!forced && (value(c).kind === "unknown" || standing(c) === "unknown")) continue;
+      if (!forced && value(c).kind === "unknown") continue;
       taken.push([c.id === home.id ? Math.max(x, 96) : x, y, c.id === home.id ? 130 : 70]); show.add(c.id);
     }
     for (const [id, t] of tags.current) if (!show.has(id)) { t.stop(); t.marker.remove(); tags.current.delete(id); }

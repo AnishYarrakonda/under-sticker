@@ -37,10 +37,14 @@ hist = {y: read(f"MERGED{y}_{(y + 1) % 100:02d}_PP.csv", PRICE + COUNT).set_inde
 price = {y: by_band(hist[y], "NPT") for y in YEARS}
 count = {y: by_band(hist[y], "NUM") for y in YEARS}
 
+# The download still lists some colleges that closed, are closing or merged into another one.
+CLOSED = {int(u) for u in json.load(open(os.path.join(os.path.dirname(__file__), "closed.json")))["colleges"]}
+
 last = YEARS[-1]
 has_price = pd.concat([price[last][b] for b in BANDS], axis=1).notna().any(axis=1)
 keep = now[(now.PREDDEG == 3) & (now.CURROPER == 1) & (now.UGDS >= MIN_SIZE) & now.COSTT4_A.notna()
-           & now.LATITUDE.notna() & now.index.isin(has_price[has_price].index)].sort_values("INSTNM")
+           & now.LATITUDE.notna() & now.index.isin(has_price[has_price].index)
+           & ~now.index.isin(CLOSED)].sort_values("INSTNM")
 
 num = lambda v, r=0: None if pd.isna(v) else (round(float(v), r) if r else int(round(v)))
 link = lambda u: None if pd.isna(u) else ("https://" + str(u).split("://")[-1].strip())

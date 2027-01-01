@@ -1,51 +1,80 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bookmark, ChevronDown, ExternalLink, Printer, Search } from "lucide-react";
 import {
-  BANDS, compare, getJson, majorName, money, ordinal, payFor, percent, priceFor, PRICE_YEARS, SAN_JOSE_STATE,
+  BANDS, compare, getJson, inText, majorName, money, ordinal, payFor, percent, priceFor, PRICE_YEARS, SAN_JOSE_STATE,
   type College, type Living, type Mode, type Photo, type Price, type Program,
 } from "./data";
 import PriceMap, { shortName } from "./PriceMap";
 import Rolling from "./Rolling";
 import Popover from "./Popover";
 import MajorSearch from "./MajorSearch";
+import { readLink, writeLink } from "./link";
 
 const PAGE = 20;
 const ADMIT = [{ v: 0, t: "Any admit rate" }, { v: 0.25, t: "Admits 25% or more" }, { v: 0.5, t: "Admits 50% or more" }];
 const MODES: { id: Mode; label: string }[] = [{ id: "cost", label: "Costs less" }, { id: "pay", label: "Earns more" }, { id: "both", label: "Both" }];
+
+const LOW_GRAD = 0.4;
+const first = readLink(location.search);
 
 export default function App() {
   const [colleges, setColleges] = useState<College[] | null>(null);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [photos, setPhotos] = useState<Record<string, Photo>>({});
   const [living, setLiving] = useState<Living>({});
-  const [adjust, setAdjust] = useState(false);
+  const [adjust, setAdjust] = useState(first.adjust);
   const [broken, setBroken] = useState(false);
-  const [mode, setMode] = useState<Mode>("cost");
-  const [band, setBand] = useState(2);
-  const [homeId, setHomeId] = useState(SAN_JOSE_STATE);
-  const [admit, setAdmit] = useState(0);
+  const [mode, setMode] = useState<Mode>(first.mode);
+  const [band, setBand] = useState(first.band);
+  const [homeId, setHomeId] = useState(first.homeId);
+  const [admit, setAdmit] = useState(first.admit);
   const [major, setMajor] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
-  const [saved, setSaved] = useState<number[]>([]);
+  const [openId, setOpenId] = useState<number | null>(first.openId);
+  const [saved, setSaved] = useState<number[]>(first.saved);
   const [limit, setLimit] = useState(PAGE);
   const left = useRef<HTMLElement>(null);
 
   useEffect(() => {
     Promise.all([getJson<College[]>("/data/colleges.json"), getJson<Program[]>("/data/programs.json"), getJson<Record<string, Photo>>("/data/photos.json"), getJson<Living>("/data/living.json")])
-      .then(([c, p, f, l]) => { setLiving(l); setPrograms(p); setPhotos(f); setColleges(c); })
+      .then(([c, p, f, l]) => {
+        const known = new Set(c.map((x) => x.id)), m = p.findIndex((x) => x.cip === first.major);
+        setMajor(m < 0 ? null : m);
+        setHomeId((id) => (c.some((x) => x.id === id && x.public) ? id : SAN_JOSE_STATE));
+        setOpenId((id) => (id && known.has(id) ? id : null));
+        setSaved((ids) => ids.filter((id) => known.has(id)));
+        setLiving(l); setPrograms(p); setPhotos(f); setColleges(c);
+      })
       .catch(() => setBroken(true));
   }, []);
   useEffect(() => setLimit(PAGE), [mode, band, homeId, admit, major]);
+  // The address follows the view. Opening a college adds a step, so the browser's Back button returns to the list.
+  const shown = useRef(first.openId);
+  useEffect(() => {
+    if (!colleges) return;
+    const url = writeLink({ mode, band, homeId, admit, major: major === null ? null : programs[major].cip, adjust, openId, saved });
+    if (openId && openId !== shown.current) history.pushState(null, "", url); else history.replaceState(null, "", url);
+    shown.current = openId;
+  }, [colleges, programs, mode, band, homeId, admit, major, adjust, openId, saved]);
+  useEffect(() => {
+    const onBack = () => { const id = readLink(location.search).openId; shown.current = id; setOpenId(id); };
+    addEventListener("popstate", onBack);
+    return () => removeEventListener("popstate", onBack);
+  }, []);
+
   // Opening a college shows its top. Going back returns to the same place in the list.
   const listAt = useRef(0);
   const show = (id: number | null) => { if (!openId) listAt.current = window.scrollY; setOpenId(id); };
-  const firstRun = useRef(true);
+  const firstRun = useRef(true), lastOpen = useRef<number | null>(null);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
     const phone = innerWidth <= 860, box = left.current!;
     const top = box.getBoundingClientRect().top + scrollY - (phone ? innerHeight * 0.44 : 0);
     window.scrollTo(0, openId ? (phone ? top : 0) : listAt.current);
+    // Keyboard and screen reader users land on the college, then back on the row they came from.
+    const at = openId ? box.querySelector<HTMLElement>(".detail h1") : box.querySelector<HTMLElement>(`[data-id="${lastOpen.current}"]`);
+    at?.focus({ preventScroll: true });
+    lastOpen.current = openId;
   }, [openId]);
 
   const home = colleges?.find((c) => c.id === homeId) ?? null;
@@ -69,19 +98,28 @@ export default function App() {
     wins.cost.sort((a, b) => b.sticker - a.sticker);
     wins.pay.sort((a, b) => amount(pay(b)) - amount(pay(a)));
     wins.both.sort((a, b) => amount(pay(b)) - amount(pay(a)));
+    // When the home college has no figure there's nothing to beat, so the list falls back to the best of the rest.
+    const known = (f: (c: College) => Price) => pool.filter((c) => f(c).kind === "price");
+    const rest: Record<Mode, College[]> = {
+      cost: cost(home).kind === "price" ? [] : known(cost).sort((a, b) => amount(cost(a)) - amount(cost(b))),
+      pay: pay(home).kind === "price" ? [] : known(pay).sort((a, b) => amount(pay(b)) - amount(pay(a))),
+      both: [],
+    };
     const pricier = pool.filter((c) => standing(c, "pay") === "over").sort((a, b) => b.sticker - a.sticker).slice(0, 8);
     const top = [...colleges].sort((a, b) => b.sticker - a.sticker).slice(0, 50);
     const paid = colleges.map(pay).filter((p) => p.kind === "price").length, mine = pay(home);
-    return { wins, pricier, topUnder: top.filter((c) => standing(c, "cost") === "under").length, paid,
+    return { wins, pricier, rest, topUnder: top.filter((c) => visible.has(c.id) && standing(c, "cost") === "under").length,
+      likely: Object.fromEntries(MODES.map((m) => [m.id, wins[m.id].filter((c) => (c.admit ?? 0) >= 0.5).length])) as Record<Mode, number>, paid,
       rank: mine.kind === "price" ? colleges.filter((c) => amount(pay(c)) > mine.value).length + 1 : null };
-  }, [colleges, home, visible, standing, pay]);
+  }, [colleges, home, visible, standing, cost, pay]);
 
   const open = colleges?.find((c) => c.id === openId) ?? null;
   const toggleSave = (id: number) => setSaved((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   if (broken) return <p className="broken">The data didn't load. Check your connection and <button className="link" onClick={() => location.reload()}>try again</button>.</p>;
 
-  const list = view?.wins[mode] ?? [];
+  const beaten = view?.wins[mode] ?? [], spare = view?.rest[mode] ?? [], list = beaten.length ? beaten : spare;
+  const mine = majorPay?.get(homeId), level = home ? living[home.state] : undefined;
   const row = (c: College, isHome = false) => (
     <Row key={c.id} c={c} cost={cost(c)} pay={pay(c)} home={isHome} photo={photos[c.id]} saved={saved.includes(c.id)}
       open={() => show(c.id)} save={() => toggleSave(c.id)} hover={setHover} />
@@ -99,12 +137,12 @@ export default function App() {
             ))}
           </fieldset>
           <button className="print" disabled={!saved.length} onClick={() => window.print()}>
-            <Printer size={18} aria-hidden /><span>{saved.length ? `Print my ${saved.length}` : "Print my list"}</span>
+            <Printer size={18} aria-hidden /><span>{saved.length ? `Print my ${saved.length}` : "Save colleges to print"}</span>
           </button>
         </div>
         <div className="chips">
           {colleges && home ? <>
-            <Popover className="chip" label={<><i className="swatch" />Compare with {shortName(home.name)}<ChevronDown size={16} aria-hidden /></>}>
+            <Popover className="chip" label={<><i className="swatch" />My state college: {shortName(home.name)}<ChevronDown size={16} aria-hidden /></>}>
               {(close) => <HomePicker colleges={colleges} homeId={homeId} pick={(id) => { setHomeId(id); setOpenId(null); close(); }} />}
             </Popover>
             <Popover className={"chip" + (major !== null ? " chip-on" : "")} label={<><Search size={15} aria-hidden />{major !== null ? majorName(programs[major]) : "What do you want to study?"}</>}
@@ -123,22 +161,24 @@ export default function App() {
         <section className="left" ref={left}>
           {!view || !home || !colleges ? <Waiting /> : open ? (
             <Detail c={open} home={home} band={band} cost={cost} pay={pay} living={adjust ? living : null} major={major === null ? null : programs[major]} photo={photos[open.id]} colleges={colleges} programs={programs}
-              pickMajor={(m) => { setMajor(m); setMode("pay"); }} saved={saved.includes(open.id)} save={() => toggleSave(open.id)} back={() => show(null)} />
+              pickMajor={(m) => { setMajor(m); setMode("pay"); }} saved={saved.includes(open.id)} save={() => toggleSave(open.id)} back={() => show(null)}  />
           ) : (
             <>
               <div className="modes" role="group" aria-label="Show colleges that beat yours on">
                 {MODES.map((m) => <button key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}<span>{view.wins[m.id].length.toLocaleString()}</span></button>)}
               </div>
-              <h1>{heading(mode, list.length, home, cost(home), pay(home))}</h1>
-              <p className="sub">{mode === "cost"
-                ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country are on this list.` : "None of the 50 highest list prices in the country are on this list.")
-                : view.rank ? `${shortName(home.name)} ranks ${ordinal(view.rank)} of ${view.paid.toLocaleString()} for pay${major !== null ? ` in ${majorName(programs[major]).toLowerCase()}` : ""}.` : "Try another major, or another college to compare with."}</p>
+              <h1>{heading(mode, beaten.length, home, cost(home), pay(home))}</h1>
+              <p className="sub">{spare.length && !beaten.length ? (mode === "cost" ? "Here are the lowest prices we do have." : "Here are the colleges whose graduates earn the most.")
+                : mode === "cost" ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country are on this list.` : "None of the 50 highest list prices in the country are on this list.")
+                : view.rank ? `${shortName(home.name)} ranks ${ordinal(view.rank)} of ${view.paid.toLocaleString()} for pay${major !== null ? ` in ${inText(majorName(programs[major]))}` : ""}.` : "Try another major, or another college to compare with."}
+                {beaten.length > 5 && admit < 0.5 && (view.likely[mode] ? <> <button className="link" onClick={() => setAdmit(0.5)}>{view.likely[mode]} admit at least half of applicants</button>.</> : " All of them turn away more than half of applicants.")}
+                {mode === "pay" && mine?.stay != null && level && level > 105 && !adjust && ` ${mine.stay}% of these graduates work in ${home.state}, where prices run ${Math.round(level - 100)}% above average.`}</p>
               {mode !== "cost" && <label className="adjust"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />Adjust pay for living costs</label>}
               <div className="list">
                 <div className="cols"><span>College</span><span>Cost a year</span><span>Pay, 5 years on</span></div>
                 <ul>{row(home, true)}{list.slice(0, limit).map((c) => row(c))}</ul>
               </div>
-              {!list.length && <p className="empty">No other college beats it with these filters. Try any admit rate, or clear the major.</p>}
+              {!list.length && <p className="empty">{empty(mode, admit, major)}</p>}
               {list.length > limit && <button className="more" onClick={() => setLimit(limit + PAGE)}>Show more</button>}
               {mode === "pay" && view.pricier.length > 0 && list.length <= limit && <>
                 <h2 className="also">Highest list prices whose graduates earn less</h2>
@@ -161,13 +201,17 @@ export default function App() {
   );
 }
 
+const empty = (mode: Mode, admit: number, major: number | null) =>
+  admit ? `No college that admits ${admit * 100}% or more ${mode === "both" ? "wins on both" : mode === "cost" ? "costs less" : "pays more"}. ${major === null ? "Pick a major, or allow any admit rate." : "Allow any admit rate, or clear the major."}`
+    : major !== null ? "No other college wins here. Try another major." : "No other college wins here.";
+
 function heading(mode: Mode, n: number, home: College, cost: Price, pay: Price) {
   const name = shortName(home.name), some = `${n.toLocaleString()} ${n === 1 ? "college" : "colleges"}`;
   if (mode !== "pay" && cost.kind === "unknown") return `We can't tell what ${name} costs at this income`;
   if (mode !== "cost" && pay.kind === "unknown") return `We can't tell what ${name} graduates earn in this major`;
-  if (mode === "cost") return `${some} would cost you less than ${name}`;
+  if (mode === "cost") return `${some} ${n === 1 ? "costs" : "cost"} families like yours less than ${name}`;
   if (mode === "pay") return `Graduates of ${some} earn more than ${name}'s`;
-  return `${some} ${n === 1 ? "costs" : "cost"} you less and ${n === 1 ? "pays" : "pay"} off more than ${name}`;
+  return `${some} ${n === 1 ? "costs" : "cost"} less and ${n === 1 ? "pays" : "pay"} off more than ${name}`;
 }
 
 function Amount({ p }: { p: Price }) { return p.kind === "price" ? <Rolling value={p.value} /> : <span className="cant">Can't tell</span>; }
@@ -175,9 +219,9 @@ function Amount({ p }: { p: Price }) { return p.kind === "price" ? <Rolling valu
 function Row({ c, cost, pay, home, photo, saved, open, save, hover }: { c: College; cost: Price; pay: Price; home: boolean; photo?: Photo; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
   return (
     <li className={"row-c" + (home ? " row-home" : "")} onMouseEnter={() => hover(c.id)} onMouseLeave={() => hover(null)}>
-      <button className={"row-open" + (photo ? " has-photo" : "")} onClick={open} onFocus={() => hover(c.id)} onBlur={() => hover(null)}>
+      <button data-id={c.id} className={"row-open" + (photo ? " has-photo" : "")} onClick={open} onFocus={() => hover(c.id)} onBlur={() => hover(null)}>
         {photo && <img src={`/photos/${c.id}.webp`} alt="" loading="lazy" width="72" height="54" />}
-        <span className="who"><strong>{c.name}</strong><span className="muted">{home ? "Your comparison" : `${c.city}, ${c.state}`}{c.admit !== null && ` · admits ${percent(c.admit)}`}</span></span>
+        <span className="who"><strong>{c.name}</strong><span className="muted">{home ? "Your comparison" : `${c.city}, ${c.state}`}{c.admit !== null && ` · admits ${percent(c.admit)}`}</span>{c.grad !== null && c.grad < LOW_GRAD && <span className="low">Only {percent(c.grad)} graduate</span>}</span>
         <span className="num"><b><Amount p={cost} /></b><s>{money(c.sticker)}</s></span>
         <span className="num"><b><Amount p={pay} /></b></span>
       </button>
@@ -235,7 +279,7 @@ function Detail({ c, home, band, cost, pay, living, major, photo, colleges, prog
     <article className="detail">
       <button className="back" onClick={back}><ArrowLeft size={18} aria-hidden />All colleges</button>
       {photo && <div className="hero"><img src={`/photos/${c.id}.webp`} alt={`Campus of ${c.name}`} width="560" height="420" /><a className="credit" href={photo.page}>Photo: {photo.author || "see source"}, {photo.license}</a></div>}
-      <h1>{c.name}</h1>
+      <h1 tabIndex={-1}>{c.name}</h1>
       <p className="muted">{c.city}, {c.state} · {c.public ? "public" : "private"} · {c.size.toLocaleString()} undergraduates · admits {percent(c.admit)}</p>
       <div className="pair">
         <div><h2>Cost a year</h2><b><Amount p={now} /></b><span className="muted">List price <s>{money(c.sticker)}</s></span>{gap(now, mine, "less")}{now.kind === "unknown" && <span className="muted">{now.why}</span>}</div>
@@ -249,7 +293,7 @@ function Detail({ c, home, band, cost, pay, living, major, photo, colleges, prog
         <h2>Where its graduates out-earn the country</h2>
         <ul className="best">{best.map((b) => (
           <li key={b.major}><button onClick={() => pickMajor(b.major)} title="Compare this major across colleges">
-            <span><strong>{majorName(programs[b.major])}</strong><span className="muted">{ordinal(b.rank)} of {b.of} colleges{b.stay !== null && ` · ${b.stay}% work in ${c.state}`}</span></span><b>{money(b.pay)}</b>
+            <span><strong>{majorName(programs[b.major])}</strong><span className="muted">{ordinal(b.rank)} of {b.of.toLocaleString()} colleges{b.stay !== null && ` · ${b.stay}% work in ${c.state}`}</span></span><b>{money(b.pay)}</b>
           </button></li>
         ))}</ul>
       </>}
@@ -264,7 +308,7 @@ function Detail({ c, home, band, cost, pay, living, major, photo, colleges, prog
       </table>
       <dl>
         {c.debt !== null && <div><dt>Typical federal loans at graduation</dt><dd>{money(c.debt)}</dd></div>}
-        <div><dt>Graduate within six years</dt><dd>{percent(c.grad)}</dd></div>
+        <div className={c.grad !== null && c.grad < LOW_GRAD ? "low" : ""}><dt>Graduate within six years</dt><dd>{percent(c.grad)}</dd></div>
         {now.kind === "price" && <div><dt>Students behind this price</dt><dd>{c.n[band]}</dd></div>}
         {known.length > 1 && <div><dt>Price range since {PRICE_YEARS[past.findIndex((v) => v !== null)]}</dt><dd>{money(Math.min(...known))} to {money(Math.max(...known))}</dd></div>}
       </dl>

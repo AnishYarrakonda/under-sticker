@@ -72,13 +72,36 @@ export function compare(mode: Mode, cost: Price, pay: Price, homeCost: Price, ho
 }
 
 /** Shorter program names for headings and chips. */
-export const majorName = (p: Program) => NAMES[p.cip] ?? p.name.split(/,|\/| and Related/)[0];
+export const majorName = (p: Program) => {
+  if (NAMES[p.cip]) return NAMES[p.cip];
+  const name = inText(p.name.split(/,|\/| and Related/)[0]);
+  return name[0].toUpperCase() + name.slice(1);
+};
+/** Lower case for the middle of a sentence, except names and initials. */
+export const inText = (name: string) => name.split(" ").map((w) => (/^[A-Z]{2}|^(Spanish|French|Italian|German|English|Asian|Slavic|East|Middle|Eastern|Bible|Classics)/.test(w) ? w : w.toLowerCase())).join(" ");
 const NAMES: Record<string, string> = {
   "5138": "Nursing", "3101": "Recreation", "5131": "Nutrition and dietetics", "0901": "Communication", "5100": "Health sciences", "1107": "Computer science", "1419": "Mechanical engineering", "1408": "Civil engineering", "1312": "Elementary teaching", "1313": "Subject teaching", "5202": "Business management", "5203": "Accounting", "5208": "Finance",
   "3105": "Kinesiology", "0301": "Environmental science", "1410": "Electrical engineering", "1402": "Aerospace engineering", "5004": "Design",
   "1609": "Spanish, French and Italian", "2200": "Legal studies", "5005": "Theatre", "5006": "Film and photography", "5007": "Art", "1501": "Architectural technology",
   "1405": "Biomedical engineering", "5109": "Health diagnostics and treatment", "5107": "Health administration", "5212": "Information systems", "2613": "Ecology and evolution",
   "0909": "Advertising and public relations", "4006": "Geology", "4510": "Political science", "2602": "Biochemistry", "1110": "IT and cybersecurity", "4301": "Criminal justice",
+  "0100": "Agriculture", "0113": "Pre-veterinary", "0183": "Veterinary technology", "0302": "Natural resources policy", "0403": "City planning",
+  "0408": "Architectural history", "0502": "Ethnic and gender studies", "0907": "Digital media and broadcasting", "0999": "Communication, other",
+  "1002": "Audio and video production", "1104": "Information science", "1302": "Bilingual education", "1305": "Instructional design", "1399": "Education, other",
+  "1414": "Environmental engineering", "1432": "Polymer engineering", "1439": "Geological engineering", "1442": "Robotics engineering", "1445": "Biological engineering",
+  "1499": "Engineering, other", "1500": "Engineering technology", "1502": "Civil engineering technology", "1503": "Electrical engineering technology",
+  "1504": "Electromechanical technology", "1505": "Environmental technology", "1506": "Industrial technology", "1508": "Mechanical engineering technology",
+  "1512": "Computer engineering technology", "1513": "Drafting", "1599": "Engineering technology, other", "1101": "Computing, general", "1199": "Computing, other",
+  "1301": "Education, general", "1601": "Linguistics", "1603": "East Asian languages", "1604": "Slavic languages", "1605": "German", "1611": "Middle Eastern languages",
+  "1612": "Classics", "1907": "Child and family studies", "1905": "Food and nutrition", "2301": "English", "2313": "Writing", "2399": "English, other",
+  "2401": "Liberal arts", "2604": "Cell biology", "2609": "Physiology", "2611": "Bioinformatics", "2799": "Math and statistics, other", "2902": "Intelligence studies",
+  "3000": "Interdisciplinary studies", "3014": "Museum studies", "3015": "Science and society", "3020": "International studies", "3023": "Multicultural studies",
+  "3026": "Cultural studies", "3051": "Philosophy, politics and economics", "3099": "Interdisciplinary, other", "3103": "Parks and recreation",
+  "3802": "Religious studies", "3902": "Bible studies", "3903": "Missionary studies", "4201": "Psychology", "4228": "Clinical and counseling psychology",
+  "4299": "Psychology, other", "4400": "Human services", "4501": "Social sciences", "4599": "Social sciences, other", "5001": "Visual and performing arts",
+  "5010": "Arts management", "5110": "Medical lab science", "5111": "Pre-med and pre-health", "5132": "Health education and ethics", "5199": "Health professions, other",
+  "5201": "Business, general", "5205": "Business communication", "5206": "Business economics", "5209": "Hospitality", "5218": "Retail and sales",
+  "5219": "Specialized sales", "5299": "Business, other",
 };
 export const ordinal = (n: number) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th");
 

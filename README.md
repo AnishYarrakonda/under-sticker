@@ -6,21 +6,23 @@
 
 ![Under Sticker comparing nursing programs with San José State](docs/nursing.png)
 
-The list price of a college is rarely what a family pays, and the famous name isn't always the one that pays off. For a family earning $48,001 to $75,000, 23 of the 50 colleges with the highest list prices cost less than San José State. And San José State's nursing graduates earn $157,894 five years out, second of 794 programs and $57,745 more than Penn's.
+The list price of a college is rarely what a family pays, and the famous name isn't always the one that pays off. For a family earning $48,001 to $75,000, 23 of the 50 colleges with the highest list prices cost less than San José State. And San José State's nursing graduates earn $157,894 five years out, second of 787 programs and $57,745 more than Penn's. Part of that gap is location: 96% of them work in California, where nurses are paid more and prices run 12% above average.
 
 ## Try it in 30 seconds
 
 1. Pick your family's income. Every price on the map changes.
 2. Press **Earns more**, then open **What do you want to study?** and type "I want to be a nurse".
-3. Tick **Adjust pay for living costs**. San José State drops from 2nd to 3rd of 766.
+3. Tick **Adjust pay for living costs**. San José State drops from 2nd to 3rd of 760.
 4. Press **Both** to see what beats your state school on price and pay.
 
 ## What it does
 
-- Compares 1,567 four-year colleges with a public college you pick.
+- Compares 1,551 four-year colleges with a public college you pick.
 - Shows the average yearly price after grants at your income, and median pay five years after graduating, overall or for one major.
 - Opens any college to show the majors where its graduates rank highest in the country, its price at all five income levels, and typical loans.
 - Finds your major from your own words.
+- Points out how many of the cheaper colleges admit at least half of applicants, and flags any where under 40% graduate.
+- Keeps your view in the address, so you can send a result to a parent or counselor.
 - Prints a one-page list with a link to each college's own price calculator.
 - Says "Can't tell" when the data can't support an answer.
 
@@ -35,7 +37,7 @@ what you type ──> MiniLM text model, in your browser ──> closest program
 
 **The AI reads, code decides.** A small text model (MiniLM, 23 MB) runs in your browser and matches what you type to a federal program name. It never touches a price or a salary. Those come straight from the government files, and the comparison is plain code in [`src/data.ts`](src/data.ts).
 
-**How well the matching works.** I scored it once on 30 new phrases. The first guess was right for 25, and the right program was in the first three for 27. It missed "work at the UN" and "why are some countries poor" completely. An earlier set of 40 phrases scored higher (38), but I used that set while building. Both sets are in [`scripts/`](scripts), and both were written for this project, so real use will be messier.
+**How well the matching works.** I scored it once on 30 new phrases. The first guess was right for 25, and the right program was in the first three for 27. It missed "work at the UN" and "why are some countries poor" completely. After that test I raised the bar for answering, so the second one and "undecided" now get "Can't tell". An earlier set of 40 phrases scored higher (38), but I used that set while building. Both sets are in [`scripts/`](scripts), and both were written for this project, so real use will be messier.
 
 **Living costs.** The data says what share of graduates work in the college's state, but not where the rest went. So the share who stayed is scaled by that state's price level, and the rest count at the US average.
 
@@ -46,7 +48,7 @@ There is no server and no account. What you type stays in your browser.
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 8 checks on the data and the comparison
+npm test         # 10 checks on the data and the comparison
 npm run build
 ```
 
@@ -69,6 +71,7 @@ python scripts/build_data.py College_Scorecard_Raw_Data.zip SARPP.zip public/dat
 
 - These are averages, not promises. Use each college's own calculator before deciding.
 - Public college prices cover in-state students only, so public colleges in other states show "Can't tell".
+- 16 colleges that closed, are closing or merged are left out by hand, as of January 1, 2027. The list and its source are in [`scripts/closed.json`](scripts/closed.json). A closure announced later could still appear.
 - Some branch campuses report pay together with their main campus, so they can share one figure.
 - Higher pay after one college doesn't prove the college caused it. Who enrolls and where they work matter too.
 
