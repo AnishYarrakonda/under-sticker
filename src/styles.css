@@ -83,8 +83,6 @@ main { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
 .row-c { position: relative; border-top: 1px solid var(--line); }
 .row-c:hover { background: var(--fill); }
 .row-open { width: 100%; padding: 12px 56px 12px 12px; align-items: start; }
-.row-open.has-photo { grid-template-columns: 72px minmax(0, 1fr) 92px 100px; }
-.row-open img { border-radius: 6px; object-fit: cover; margin: -2px 0; }
 .who { display: grid; gap: 1px; } .who strong { font-weight: 700; }
 .num { display: grid; gap: 1px; text-align: right; }
 .num b { font-size: 17px; line-height: 20px; font-weight: 700; }
@@ -123,8 +121,6 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
 
 .back { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; padding: 8px 12px 8px 0; margin-top: -8px; }
 .detail { display: grid; gap: 4px; }
-.hero { position: relative; margin: 8px 0 16px; }
-.hero img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); }
 h2 { font-size: 15px; line-height: 20px; margin: 0; font-weight: 700; }
 .detail > h2 { margin: 24px 0 8px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--radius); margin-top: 16px; }
@@ -136,8 +132,6 @@ h2 { font-size: 15px; line-height: 20px; margin: 0; font-weight: 700; }
 .best button:hover { background: var(--fill); }
 .best button > span { display: grid; }
 .best b { font-size: 17px; }
-.credit { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--page); border-radius: 6px; font-size: 13px; line-height: 18px; padding: 3px 8px; text-decoration: none; }
-.credit:hover { text-decoration: underline; }
 .good { color: var(--green); font-weight: 700; }
 .do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 table { border-collapse: collapse; width: 100%; }
@@ -176,8 +170,7 @@ dd { margin: 0; font-weight: 500; text-align: right; }
 }
 @media (max-width: 860px) {
   .row-home { top: 8px; }
-  .cols, .row-open, .row-open.has-photo { grid-template-columns: minmax(0, 1fr) 72px 96px; gap: 6px; }
-  .row-open img { display: none; }
+  .cols, .row-open { grid-template-columns: minmax(0, 1fr) 72px 96px; gap: 6px; }
   .cols { padding-right: 44px; } .row-open { padding: 12px 44px 12px 8px; }
   .num b { font-size: 15px; } .cant { font-size: 13px; }
   .modes { display: flex; } .modes button { flex: 1 1 auto; justify-content: center; padding: 10px 6px; gap: 5px; white-space: nowrap; }

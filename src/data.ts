@@ -16,7 +16,6 @@ export type College = {
 /** `at` holds college positions. `pay` and `stay` line up with it: median pay five years out, percent working in state. */
 export type Program = { cip: string; name: string; at: number[]; pay: (number | null)[]; stay: (number | null)[] };
 export type Mode = "cost" | "pay" | "both";
-export type Photo = { author: string; license: string; licenseUrl: string; page: string };
 
 export const BANDS = [
   { short: "Under $30k", long: "$30,000 or less" },

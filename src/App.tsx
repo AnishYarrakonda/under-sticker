@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bookmark, ChevronDown, ExternalLink, Printer, Search } from "lucide-react";
 import {
   BANDS, compare, getJson, inText, majorName, money, ordinal, payFor, percent, priceFor, PRICE_YEARS, SAN_JOSE_STATE,
-  type College, type Living, type Mode, type Photo, type Price, type Program,
+  type College, type Living, type Mode, type Price, type Program,
 } from "./data";
 import PriceMap, { shortName } from "./PriceMap";
 import Rolling from "./Rolling";
@@ -21,7 +21,6 @@ history.scrollRestoration = "manual";
 export default function App() {
   const [colleges, setColleges] = useState<College[] | null>(null);
   const [programs, setPrograms] = useState<Program[]>([]);
-  const [photos, setPhotos] = useState<Record<string, Photo>>({});
   const [living, setLiving] = useState<Living>({});
   const [adjust, setAdjust] = useState(first.adjust);
   const [broken, setBroken] = useState(false);
@@ -37,14 +36,14 @@ export default function App() {
   const left = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    Promise.all([getJson<College[]>("/data/colleges.json"), getJson<Program[]>("/data/programs.json"), getJson<Record<string, Photo>>("/data/photos.json"), getJson<Living>("/data/living.json")])
-      .then(([c, p, f, l]) => {
+    Promise.all([getJson<College[]>("/data/colleges.json"), getJson<Program[]>("/data/programs.json"), getJson<Living>("/data/living.json")])
+      .then(([c, p, l]) => {
         const known = new Set(c.map((x) => x.id)), m = p.findIndex((x) => x.cip === first.major);
         setMajor(m < 0 ? null : m);
         setHomeId((id) => (c.some((x) => x.id === id && x.public) ? id : SAN_JOSE_STATE));
         setOpenId((id) => (id && known.has(id) ? id : null));
         setSaved((ids) => ids.filter((id) => known.has(id)));
-        setLiving(l); setPrograms(p); setPhotos(f); setColleges(c);
+        setLiving(l); setPrograms(p); setColleges(c);
       })
       .catch(() => setBroken(true));
   }, []);
@@ -123,7 +122,7 @@ export default function App() {
   const beaten = view?.wins[mode] ?? [], spare = view?.rest[mode] ?? [], list = beaten.length ? beaten : spare;
   const mine = majorPay?.get(homeId), level = home ? living[home.state] : undefined;
   const row = (c: College, isHome = false) => (
-    <Row key={c.id} c={c} cost={cost(c)} pay={pay(c)} home={isHome} photo={photos[c.id]} saved={saved.includes(c.id)}
+    <Row key={c.id} c={c} cost={cost(c)} pay={pay(c)} home={isHome} saved={saved.includes(c.id)}
       open={() => show(c.id)} save={() => toggleSave(c.id)} hover={setHover} />
   );
 
@@ -162,7 +161,7 @@ export default function App() {
       <main>
         <section className="left" ref={left}>
           {!view || !home || !colleges ? <Waiting /> : open ? (
-            <Detail c={open} home={home} band={band} cost={cost} pay={pay} living={adjust ? living : null} major={major === null ? null : programs[major]} photo={photos[open.id]} colleges={colleges} programs={programs}
+            <Detail c={open} home={home} band={band} cost={cost} pay={pay} living={adjust ? living : null} major={major === null ? null : programs[major]} colleges={colleges} programs={programs}
               pickMajor={(m) => { setMajor(m); setMode("pay"); }} saved={saved.includes(open.id)} save={() => toggleSave(open.id)} back={() => show(null)}  />
           ) : (
             <>
@@ -218,11 +217,10 @@ function heading(mode: Mode, n: number, home: College, cost: Price, pay: Price) 
 
 function Amount({ p }: { p: Price }) { return p.kind === "price" ? <Rolling value={p.value} /> : <span className="cant">Can't tell</span>; }
 
-function Row({ c, cost, pay, home, photo, saved, open, save, hover }: { c: College; cost: Price; pay: Price; home: boolean; photo?: Photo; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
+function Row({ c, cost, pay, home, saved, open, save, hover }: { c: College; cost: Price; pay: Price; home: boolean; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
   return (
     <li className={"row-c" + (home ? " row-home" : "")} onMouseEnter={() => hover(c.id)} onMouseLeave={() => hover(null)}>
-      <button data-id={c.id} className={"row-open" + (photo ? " has-photo" : "")} onClick={open} onFocus={() => hover(c.id)} onBlur={() => hover(null)}>
-        {photo && <img src={`/photos/${c.id}.webp`} alt="" loading="lazy" width="72" height="54" />}
+      <button data-id={c.id} className="row-open" onClick={open} onFocus={() => hover(c.id)} onBlur={() => hover(null)}>
         <span className="who"><strong>{c.name}</strong><span className="muted">{home ? "Your comparison" : `${c.city}, ${c.state}`}{c.admit !== null && ` · admits ${percent(c.admit)}`}</span>{c.grad !== null && c.grad < LOW_GRAD && <span className="low">Only {percent(c.grad)} graduate</span>}</span>
         <span className="num"><b><Amount p={cost} /></b><s>{money(c.sticker)}</s></span>
         <span className="num"><b><Amount p={pay} /></b></span>
@@ -265,8 +263,8 @@ function bestMajors(c: College, colleges: College[], programs: Program[], living
 }
 
 type Ask = (c: College) => Price;
-function Detail({ c, home, band, cost, pay, living, major, photo, colleges, programs, pickMajor, saved, save, back }: {
-  c: College; home: College; band: number; cost: Ask; pay: Ask; living: Living | null; major: Program | null; photo?: Photo; colleges: College[]; programs: Program[];
+function Detail({ c, home, band, cost, pay, living, major, colleges, programs, pickMajor, saved, save, back }: {
+  c: College; home: College; band: number; cost: Ask; pay: Ask; living: Living | null; major: Program | null; colleges: College[]; programs: Program[];
   pickMajor: (m: number) => void; saved: boolean; save: () => void; back: () => void;
 }) {
   const now = cost(c), mine = cost(home), earns = pay(c), homeEarns = pay(home), isHome = c.id === home.id;
@@ -280,7 +278,6 @@ function Detail({ c, home, band, cost, pay, living, major, photo, colleges, prog
   return (
     <article className="detail">
       <button className="back" onClick={back}><ArrowLeft size={18} aria-hidden />All colleges</button>
-      {photo && <div className="hero"><img src={`/photos/${c.id}.webp`} alt={`Campus of ${c.name}`} width="560" height="420" /><a className="credit" href={photo.page}>Photo: {photo.author || "see source"}, {photo.license}</a></div>}
       <h1 tabIndex={-1}>{c.name}</h1>
       <p className="muted">{c.city}, {c.state} · {c.public ? "public" : "private"} · {c.size.toLocaleString()} undergraduates · admits {percent(c.admit)}</p>
       <div className="pair">
