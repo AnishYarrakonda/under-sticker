@@ -171,7 +171,7 @@ export default function App() {
               <p className="sub">{spare.length && !beaten.length ? (mode === "cost" ? "Here are the lowest prices we do have." : "Here are the colleges whose graduates earn the most.")
                 : mode === "cost" ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country are on this list.` : "None of the 50 highest list prices in the country are on this list.")
                 : view.rank ? `${shortName(home.name)} ranks ${ordinal(view.rank)} of ${view.paid.toLocaleString()} for pay${major !== null ? ` in ${inText(majorName(programs[major]))}` : ""}.` : "Try another major, or another college to compare with."}
-                {beaten.length > 5 && admit < 0.5 && (view.likely[mode] ? <> <button className="link" onClick={() => setAdmit(0.5)}>{view.likely[mode]} admit at least half of applicants</button>.</> : " All of them turn away more than half of applicants.")}
+                {beaten.length > 5 && admit < 0.5 && (view.likely[mode] ? <> <button className="link" onClick={() => setAdmit(0.5)}>{view.likely[mode]} admit at least half of applicants</button>.</> : ` All ${beaten.length} colleges here turn away more than half of applicants.`)}
                 {mode === "pay" && mine?.stay != null && level && level > 105 && !adjust && ` ${mine.stay}% of these graduates work in ${home.state}, where prices run ${Math.round(level - 100)}% above average.`}</p>
               {mode !== "cost" && <label className="adjust"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />Adjust pay for living costs</label>}
               <div className="list">
