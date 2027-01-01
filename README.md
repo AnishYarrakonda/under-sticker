@@ -6,7 +6,7 @@
 
 ![Under Sticker comparing nursing programs with San José State](docs/nursing.png)
 
-The list price of a college is rarely what a family pays, and the famous name isn't always the one that pays off. For a family earning $48,001 to $75,000, 23 of the 50 colleges with the highest list prices cost less than San José State. And San José State's nursing graduates earn $157,894 five years out, second of 787 programs and $57,745 more than Penn's. Part of that gap is location: 96% of them work in California, where nurses are paid more and prices run 12% above average.
+The list price of a college is rarely what a family pays, and the famous name isn't always the one that pays off. For a family earning $48,001 to $75,000, 24 of the 50 colleges with the highest list prices cost less than San José State. And San José State's nursing graduates earn $157,894 five years out, second of 787 programs and $57,745 more than Penn's. Part of that gap is location: 96% of them work in California, where nurses are paid more and prices run 12% above average.
 
 ## Try it in 30 seconds
 
@@ -20,7 +20,7 @@ The list price of a college is rarely what a family pays, and the famous name is
 - Compares 1,552 four-year colleges with a public college you pick.
 - Shows the average yearly price after grants at your income, and median pay five years after graduating, overall or for one major.
 - Opens any college to show the majors where its graduates rank highest in the country, its price at all five income levels, and typical loans.
-- Finds your major from your own words.
+- Finds your major from your own words, and says so when a job usually doesn't need a bachelor's degree.
 - Lists colleges that admit at least half of applicants first, and flags any where under 40% graduate.
 - Keeps your view in the address, so you can send a result to a parent or counselor.
 - Prints a one-page list with a link to each college's own price calculator.
@@ -48,7 +48,7 @@ There is no server and no account. What you type stays in your browser.
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 10 checks on the data and the comparison
+npm test         # 12 checks on the data and the comparison
 npm run build
 ```
 
@@ -70,6 +70,7 @@ python scripts/build_data.py College_Scorecard_Raw_Data.zip SARPP.zip public/dat
 | Living costs | Bureau of Economic Analysis, 2022 and 2023 | State level, so it understates expensive cities. |
 
 - These are averages, not promises. Use each college's own calculator before deciding.
+- For 22 college and income pairs, the 2024-25 price is blank even though 10 or more students were counted. They include MIT, Stanford and eight CUNY colleges, mostly for the lowest incomes. Earlier files had negative prices there, meaning grants covered more than the full cost, and this one has none. The app shows the 2023-24 price instead and labels it.
 - Public college prices cover in-state students only, so public colleges in other states show "Can't tell".
 - 15 colleges that closed, are closing or merged are left out by hand, as of January 1, 2027. The list and its source are in [`scripts/closed.json`](scripts/closed.json). A closure announced later could still appear.
 - Some branch campuses report pay together with their main campus, so they can share one figure.

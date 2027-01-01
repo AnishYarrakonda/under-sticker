@@ -23,7 +23,7 @@ Pick your family's income and see which colleges cost less than your state colle
 
 ## 4. Project story
 
-Anish writes this by hand, because the organizers asked for descriptions that weren't written by AI. The facts to write from are in the README.
+Written by Anish on the submission form.
 
 ## 5. Built with
 

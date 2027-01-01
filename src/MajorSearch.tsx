@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { majorName, type Program } from "./data";
-import { loadReader, TOO_WEAK, type Match } from "./majors";
+import { loadReader, TOO_WEAK, TRADE, type Match } from "./majors";
 
 const EXAMPLES = ["I want to be a nurse", "I want to make video games", "something with sharks"];
 
@@ -8,6 +8,7 @@ export default function MajorSearch({ programs, chosen, choose, done }: { progra
   const [text, setText] = useState("");
   const [share, setShare] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "reading" | "failed">("loading");
+  const [trade, setTrade] = useState(false);
   const [found, setFound] = useState<Match[] | null>(null);
 
   const load = () => { setState("loading"); loadReader(programs, setShare).then(() => setState("ready"), () => setState("failed")); };
@@ -18,7 +19,9 @@ export default function MajorSearch({ programs, chosen, choose, done }: { progra
     setText(words); setState("reading");
     try {
       const matches = await (await loadReader(programs, setShare)).read(words);
-      const good = matches.filter((m) => m.score >= TOO_WEAK);
+      const isTrade = matches[0].program === TRADE && matches[0].score >= TOO_WEAK;
+      const good = isTrade ? [] : matches.filter((m) => m.score >= TOO_WEAK && m.program !== TRADE);
+      setTrade(isTrade);
       setFound(good);
       choose(good.length ? good[0].program : null);
       setState("ready");
@@ -36,7 +39,7 @@ export default function MajorSearch({ programs, chosen, choose, done }: { progra
         <p className="muted">Closest degree programs. Pick another if the first isn't right.</p>
         <ul className="ticks">{found.map((m) => <li key={m.program}><label><input type="radio" name="major" checked={chosen === m.program} onChange={() => choose(m.program)} />{majorName(programs[m.program])}<span className="muted">{programs[m.program].at.length} colleges</span></label></li>)}</ul>
         <button type="button" className="secondary" onClick={done}>Show colleges</button>
-      </> : <p>Can't tell what you mean by that. Try naming a job or a subject in English.</p>)}
+      </> : trade ? <p>That job usually doesn't need a bachelor's degree. Look at community colleges and apprenticeships, which this app doesn't cover.</p> : <p>Can't tell what you mean by that. Try naming a job or a subject in English.</p>)}
     </form>
   );
 }

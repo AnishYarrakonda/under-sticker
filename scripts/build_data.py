@@ -14,7 +14,7 @@ MIN_STUDENTS, MIN_SIZE = 10, 300
 PRICE = [f"NPT4{b}_{s}" for b in BANDS for s in ("PUB", "PRIV")]
 COUNT = [f"NUM4{b}_{s}" for b in BANDS for s in ("PUB", "PRIV")]
 STATIC = ["INSTNM", "CITY", "STABBR", "LATITUDE", "LONGITUDE", "CONTROL", "PREDDEG", "CURROPER",
-          "UGDS", "ADM_RATE", "C150_4", "COSTT4_A", "INSTURL", "NPCURL", "MD_EARN_WNE_5YR", "GRAD_DEBT_MDN"]
+          "UGDS", "ADM_RATE", "C150_4", "COSTT4_A", "TUITIONFEE_IN", "TUITIONFEE_OUT", "INSTURL", "NPCURL", "MD_EARN_WNE_5YR", "GRAD_DEBT_MDN"]
 TEXT = {"INSTNM", "CITY", "STABBR", "INSTURL", "NPCURL"}
 
 
@@ -47,7 +47,7 @@ keep = now[(now.PREDDEG == 3) & (now.CURROPER == 1) & (now.UGDS >= MIN_SIZE) & n
            & ~now.index.isin(CLOSED)].sort_values("INSTNM")
 
 num = lambda v, r=0: None if pd.isna(v) else (round(float(v), r) if r else int(round(v)))
-link = lambda u: None if pd.isna(u) else ("https://" + str(u).split("://")[-1].strip())
+link = lambda u: None if pd.isna(u) else ("https://" + str(u).split("://")[-1].strip().replace(" ", "%20"))
 
 
 def cell(y, b, u):
@@ -61,7 +61,7 @@ for u, r in keep.iterrows():
     colleges.append(dict(
         id=int(u), name=r.INSTNM.replace("San Jose State", "San José State").replace("-Main Campus", ""), city=r.CITY, state=r.STABBR, lat=round(r.LATITUDE, 4), lon=round(r.LONGITUDE, 4),
         public=bool(r.CONTROL == 1), size=num(r.UGDS), admit=num(r.ADM_RATE, 3), grad=num(r.C150_4, 3),
-        sticker=num(r.COSTT4_A), site=link(r.INSTURL), calc=link(r.NPCURL),
+        sticker=num(r.COSTT4_A), away=num(r.COSTT4_A + r.TUITIONFEE_OUT - r.TUITIONFEE_IN) if r.CONTROL == 1 else None, site=link(r.INSTURL), calc=link(r.NPCURL),
         pay=num(r.MD_EARN_WNE_5YR), debt=num(r.GRAD_DEBT_MDN),
         net=[cell(last, b, u) for b in BANDS], n=[num(count[last][b].get(u)) for b in BANDS],
         past=[[cell(y, b, u) for y in YEARS] for b in BANDS]))

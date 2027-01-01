@@ -49,12 +49,14 @@ async function start(programs: Program[], onProgress: (share: number) => void): 
         if (score > (best.get(owner[i]) ?? -1)) best.set(owner[i], score);
       }
       // Near-ties go to the degree more colleges offer.
-      const edge = (m: Match) => m.score + COMMON * Math.log10(programs[m.program].at.length);
+      const edge = (m: Match) => m.score + (m.program === TRADE ? 0 : COMMON * Math.log10(programs[m.program].at.length));
       return [...best].map(([program, score]) => ({ program, score })).sort((a, b) => edge(b) - edge(a)).slice(0, 4);
     },
   };
 }
 
+/** Stands for a job that people usually train for without a bachelor's degree. */
+export const TRADE = -1;
 const COMMON = 0.03;
 const MODEL_BYTES = 22_869_072;
 async function download(r: Response, onProgress: (share: number) => void) {

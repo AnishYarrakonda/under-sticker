@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compare, ordinal, payFor, priceFor } from "../src/data.ts";
+import { compare, listPrice, ordinal, payFor, priceFor } from "../src/data.ts";
 import { readLink, writeLink } from "../src/link.ts";
 import { wordpiece } from "../src/wordpiece.ts";
 
@@ -51,3 +51,9 @@ test("colleges that closed or are closing are left out", () => {
   const closed = JSON.parse(readFileSync(new URL("./closed.json", import.meta.url))).colleges;
   for (const c of colleges) assert.ok(!closed[c.id], c.name);
 });
+test("a blank price for a big group falls back to the year before, with its year", () => {
+  const mit = colleges.find((c) => c.id === 166683), hunter = colleges.find((c) => c.id === 190594);
+  assert.deepEqual(priceFor(mit, 0, "CA"), { kind: "price", value: 0, year: "2023-24" });
+  assert.deepEqual(priceFor(hunter, 0, "NY"), { kind: "price", value: 1029, year: "2023-24" });
+});
+test("out-of-state students see the out-of-state list price", () => assert.ok(listPrice(umich, "CA") > listPrice(umich, "MI")));

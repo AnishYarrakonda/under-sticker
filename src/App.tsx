@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bookmark, ChevronDown, ExternalLink, Printer, Search } from "lucide-react";
 import {
-  BANDS, compare, getJson, inText, majorName, money, ordinal, payFor, percent, priceFor, PRICE_YEARS, SAN_JOSE_STATE,
+  BANDS, compare, getJson, inText, listPrice, majorName, money, ordinal, payFor, percent, priceFor, PRICE_YEARS, SAN_JOSE_STATE,
   type College, type Living, type Mode, type Price, type Program,
 } from "./data";
 import PriceMap, { shortName } from "./PriceMap";
@@ -87,6 +87,7 @@ export default function App() {
   const cost = useCallback((c: College) => priceFor(c, band, home?.state ?? ""), [band, home]);
   const pay = useCallback((c: College) => payFor(c, majorPay, adjust ? living : null), [majorPay, adjust, living]);
   const standing = useCallback((c: College, m: Mode = mode) => home ? compare(m, cost(c), pay(c), cost(home), pay(home)) : "unknown", [mode, home, cost, pay]);
+  const listed = useCallback((c: College) => listPrice(c, home?.state ?? ""), [home]);
   const onMap = useCallback((c: College) => standing(c), [standing]);
   const visible = useMemo(() => new Set((colleges ?? []).filter((c) => (!admit || (c.admit !== null && c.admit >= admit)) && (!majorPay || majorPay.has(c.id))).map((c) => c.id)), [colleges, admit, majorPay]);
 
@@ -95,7 +96,7 @@ export default function App() {
     const pool = colleges.filter((c) => visible.has(c.id) && c.id !== home.id);
     const wins = Object.fromEntries(MODES.map((m) => [m.id, pool.filter((c) => standing(c, m.id) === "under")])) as Record<Mode, College[]>;
     const amount = (p: Price) => (p.kind === "price" ? p.value : 0);
-    wins.cost.sort((a, b) => b.sticker - a.sticker);
+    wins.cost.sort((a, b) => listed(b) - listed(a));
     wins.pay.sort((a, b) => amount(pay(b)) - amount(pay(a)));
     wins.both.sort((a, b) => amount(pay(b)) - amount(pay(a)));
     // When the home college has no figure there's nothing to beat, so the list falls back to the best of the rest.
@@ -106,12 +107,12 @@ export default function App() {
       both: pay(home).kind === "unknown" ? known(pay).filter((c) => standing(c, "cost") === "under").sort((a, b) => amount(pay(b)) - amount(pay(a)))
         : cost(home).kind === "unknown" ? known(cost).filter((c) => standing(c, "pay") === "under").sort((a, b) => amount(cost(a)) - amount(cost(b))) : [],
     };
-    const pricier = pool.filter((c) => standing(c, "pay") === "over").sort((a, b) => b.sticker - a.sticker).slice(0, 8);
-    const top = [...colleges].sort((a, b) => b.sticker - a.sticker).slice(0, 50);
+    const pricier = pool.filter((c) => standing(c, "pay") === "over").sort((a, b) => listed(b) - listed(a)).slice(0, 8);
+    const top = [...colleges].sort((a, b) => listed(b) - listed(a)).slice(0, 50);
     const paid = colleges.map(pay).filter((p) => p.kind === "price").length, mine = pay(home);
     return { wins, pricier, rest, topUnder: top.filter((c) => visible.has(c.id) && standing(c, "cost") === "under").length, paid,
       rank: mine.kind === "price" ? colleges.filter((c) => amount(pay(c)) > mine.value).length + 1 : null };
-  }, [colleges, home, visible, standing, cost, pay]);
+  }, [colleges, home, visible, standing, cost, pay, listed]);
 
   const open = colleges?.find((c) => c.id === openId) ?? null;
   const toggleSave = (id: number) => setSaved((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -121,7 +122,7 @@ export default function App() {
   const beaten = view?.wins[mode] ?? [], spare = view?.rest[mode] ?? [], list = beaten.length ? beaten : spare, groups = byChance(list, admit > 0);
   const mine = majorPay?.get(homeId), level = home ? living[home.state] : undefined;
   const row = (c: College, isHome = false, as: "li" | "div" = "li") => (
-    <Row key={c.id} as={as} c={c} cost={cost(c)} pay={pay(c)} home={isHome} saved={saved.includes(c.id)}
+    <Row key={c.id} as={as} c={c} sticker={listed(c)} cost={cost(c)} pay={pay(c)} home={isHome} saved={saved.includes(c.id)}
       open={() => show(c.id)} save={() => toggleSave(c.id)} hover={setHover} />
   );
 
@@ -137,7 +138,7 @@ export default function App() {
             ))}
           </fieldset>
           <button className="print" aria-label={saved.length ? undefined : "Save colleges to print"} disabled={!saved.length} onClick={() => window.print()}>
-            <Printer size={18} aria-hidden /><span>{saved.length ? `Print my ${saved.length}` : "Save colleges to print"}</span>
+            <Printer size={18} aria-hidden /><span>{saved.length ? <>Print <i>my </i>{saved.length}</> : "Save colleges to print"}</span>
           </button>
         </div>
         <div className="chips">
@@ -167,14 +168,14 @@ export default function App() {
               <div className="modes" role="group" aria-label="Show colleges that beat yours on">
                 {MODES.map((m) => <button key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}<span>{view.wins[m.id].length.toLocaleString()}</span></button>)}
               </div>
-              <h1>{heading(mode, beaten.length, home, cost(home), pay(home))}</h1>
+              <h1>{heading(mode, beaten.length, home, cost(home), pay(home), major === null ? "" : inText(majorName(programs[major])), admit)}</h1>
               <p className="sub">{spare.length && !beaten.length ? (mode === "cost" ? "Here are the lowest prices we do have." : mode === "pay" ? "Here are the colleges whose graduates earn the most." : pay(home).kind === "unknown" ? "Here are cheaper colleges, highest pay first." : "Here are colleges that pay more, lowest price first.")
-                : mode === "cost" ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country are on this list.` : "None of the 50 highest list prices in the country are on this list.")
+                : mode === "cost" ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country ${view.topUnder === 1 ? "is" : "are"} on this list.` : "None of the 50 highest list prices in the country are on this list.") + (band === 4 ? " This is the widest income group, so check your own price." : "")
                 : view.rank ? `${shortName(home.name)} ranks ${ordinal(view.rank)} of ${view.paid.toLocaleString()} for pay${major !== null ? ` in ${inText(majorName(programs[major]))}` : ""}.` : "Try another major, or another college to compare with."}
                 {mode === "pay" && mine?.stay != null && level && level > 105 && !adjust && ` ${mine.stay}% of these graduates work in ${home.state}, where prices run ${Math.round(level - 100)}% above average.`}</p>
-              {mode !== "cost" && <label className="adjust"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />Adjust pay for living costs</label>}
+              {(mode !== "cost" || adjust) && <label className="adjust"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />Adjust pay for living costs</label>}
               <div className="list">
-                <div className="cols"><span>College</span><span>Avg. cost</span><span>Pay, 5 years on</span></div>
+                <div className="cols"><span>College</span><span>Avg. cost<br /><s>List price</s></span><span>Pay, 5 years on</span></div>
                 {row(home, true, "div")}
               {groups.map((g) => {
                 const n = shownIn[g.title] ?? (groups.length > 1 ? GROUP : PAGE);
@@ -193,7 +194,7 @@ export default function App() {
                 <ul>{view.pricier.map((c) => row(c))}</ul>
               </>}
               <footer>
-                <p>Cost is the average price after grants for first-year students with federal aid, 2024-25. Pay is the median five years after graduating, in 2024 dollars, for graduates who had federal aid. The living cost adjustment uses state price levels from the Bureau of Economic Analysis for graduates who stay in state. Both are averages, not promises. Source: College Scorecard, US Department of Education.</p>
+                <p>Cost is the average price after grants for first-year students with federal aid, 2024-25. Pay is the median five years after graduating, in 2024 dollars, for graduates who had federal aid. The living cost adjustment uses state price levels from the Bureau of Economic Analysis for graduates who stay in state. Both are averages, not promises, and higher pay doesn't prove the college caused it. Source: College Scorecard, US Department of Education.</p>
                 <p>Built by Anish Yarrakonda. <a href="https://github.com/AnishYarrakonda/under-sticker">Code and sources</a></p>
               </footer>
             </>
@@ -223,23 +224,24 @@ function byChance(list: College[], filtered: boolean) {
   ].filter((g) => g.list.length);
 }
 
-function heading(mode: Mode, n: number, home: College, cost: Price, pay: Price) {
-  const name = shortName(home.name), some = `${n.toLocaleString()} ${n === 1 ? "college" : "colleges"}`;
+function heading(mode: Mode, n: number, home: College, cost: Price, pay: Price, major: string, admit: number) {
+  const name = shortName(home.name), one = n === 1;
   if (mode !== "pay" && cost.kind === "unknown") return `We can't tell what ${name} costs at this income`;
-  if (mode !== "cost" && pay.kind === "unknown") return `We can't tell what ${name} graduates earn in this major`;
-  if (mode === "cost") return `${some} ${n === 1 ? "costs" : "cost"} families like yours less than ${name}`;
-  if (mode === "pay") return `Graduates of ${some} earn more than ${name}'s`;
-  return `${some} ${n === 1 ? "costs" : "cost"} less and ${n === 1 ? "pays" : "pay"} off more than ${name}`;
+  if (mode !== "cost" && pay.kind === "unknown") return `We can't tell what ${name} graduates earn${major && ` in ${major}`}`;
+  const some = `${n.toLocaleString()} ${one ? "college" : "colleges"}`, chance = admit ? ` that ${one ? "admits" : "admit"} ${admit * 100}% or more` : "";
+  if (mode === "pay") return `Graduates of ${some}${chance} earn more${major && ` in ${major}`} than ${name}'s`;
+  const which = `${some}${major && ` with ${major}`}${chance} ${one ? "costs" : "cost"}`;
+  return mode === "cost" ? `${which} families like yours less than ${name}` : `${which} less than ${name}, and ${one ? "its" : "their"} graduates earn more`;
 }
 
 function Amount({ p }: { p: Price }) { return p.kind === "price" ? <Rolling value={p.value} /> : <span className="cant">Can't tell</span>; }
 
-function Row({ as: Tag, c, cost, pay, home, saved, open, save, hover }: { as: "li" | "div"; c: College; cost: Price; pay: Price; home: boolean; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
+function Row({ as: Tag, c, sticker, cost, pay, home, saved, open, save, hover }: { as: "li" | "div"; c: College; sticker: number; cost: Price; pay: Price; home: boolean; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
   return (
     <Tag className={"row-c" + (home ? " row-home" : "")} onMouseEnter={() => hover(c.id)} onMouseLeave={() => hover(null)}>
       <button data-id={c.id} className="row-open" onClick={open} onFocus={() => hover(c.id)} onBlur={() => hover(null)}>
         <span className="who"><strong>{c.name}</strong><span className="muted">{home ? "Your comparison" : `${c.city}, ${c.state}`}{c.admit !== null && ` · admits ${percent(c.admit)}`}</span>{c.grad !== null && c.grad < LOW_GRAD && <span className="low">Only {percent(c.grad)} graduate</span>}</span>
-        <span className="num"><b><Amount p={cost} /></b><s>{money(c.sticker)}</s></span>
+        <span className="num"><b><Amount p={cost} /></b><s>{money(sticker)}</s>{cost.kind === "price" && cost.year && <span className="old">{cost.year} price</span>}</span>
         <span className="num"><b><Amount p={pay} /></b></span>
       </button>
       {!home && <button className={"save" + (saved ? " save-on" : "")} aria-pressed={saved} aria-label={`${saved ? "Remove" : "Save"} ${c.name}`} onClick={save}><Bookmark size={18} fill={saved ? "currentColor" : "none"} aria-hidden /></button>}
@@ -298,7 +300,7 @@ function Detail({ c, home, band, cost, pay, living, major, colleges, programs, p
       <h1 tabIndex={-1}>{c.name}</h1>
       <p className="muted">{c.city}, {c.state} · {c.public ? "public" : "private"} · {c.size.toLocaleString()} undergraduates · admits {percent(c.admit)}</p>
       <div className="pair">
-        <div><h2>Cost a year</h2><b><Amount p={now} /></b><span className="muted">List price <s>{money(c.sticker)}</s></span>{gap(now, mine, "less")}{now.kind === "unknown" && <span className="muted">{now.why}</span>}</div>
+        <div><h2>Cost a year</h2><b><Amount p={now} /></b><span className="muted">{c.public && c.state !== home.state ? "Out-of-state list price" : "List price"} <s>{money(listPrice(c, home.state))}</s></span>{now.kind === "price" && now.year && <span className="muted">This is the {now.year} price. The newer one is blank in the federal file.</span>}{gap(now, mine, "less")}{now.kind === "unknown" && <span className="muted">{now.why}</span>}</div>
         <div><h2>Pay after 5 years</h2><b><Amount p={earns} /></b><span className="muted">{major ? majorName(major) : "All graduates"}{living && ", adjusted for living costs"}</span>{gap(earns, homeEarns, "more")}{earns.kind === "unknown" && <span className="muted">{earns.why}</span>}</div>
       </div>
       <div className="do">
@@ -325,8 +327,8 @@ function Detail({ c, home, band, cost, pay, living, major, colleges, programs, p
       <dl>
         {c.debt !== null && <div><dt>Typical federal loans at graduation</dt><dd>{money(c.debt)}</dd></div>}
         <div className={c.grad !== null && c.grad < LOW_GRAD ? "low" : ""}><dt>Graduate within six years</dt><dd>{percent(c.grad)}</dd></div>
-        {now.kind === "price" && <div><dt>Students behind this price</dt><dd>{c.n[band]}</dd></div>}
-        {known.length > 1 && <div><dt>Price range since {PRICE_YEARS[past.findIndex((v) => v !== null)]}</dt><dd>{money(Math.min(...known))} to {money(Math.max(...known))}</dd></div>}
+        {now.kind === "price" && !now.year && <div><dt>Students behind this price</dt><dd>{c.n[band]}</dd></div>}
+        {known.length > 1 && <div><dt>Price range since {PRICE_YEARS[past.findIndex((v) => v !== null)]}</dt><dd>{money(Math.max(0, Math.min(...known)))} to {money(Math.max(0, ...known))}</dd></div>}
       </dl>
     </article>
   );
@@ -334,13 +336,14 @@ function Detail({ c, home, band, cost, pay, living, major, colleges, programs, p
 
 function PrintSheet({ list, home, band, cost, pay, adjusted, major }: { list: College[]; home: College; band: number; cost: Ask; pay: Ask; adjusted: boolean; major: Program | null }) {
   const text = (p: Price) => (p.kind === "price" ? money(p.value) : "Can't tell");
+  const yearOf = (p: Price) => (p.kind === "price" && p.year ? <small> ({p.year})</small> : null);
   return (
     <section className="sheet">
       <h1>My college list</h1>
       <p>Family income {BANDS[band].long}. Cost is the average after grants for students with federal aid, 2024-25. Pay is the median five years after graduating{major ? `, ${majorName(major)}` : ""}{adjusted ? ", adjusted for living costs" : ""}.</p>
       <table>
         <thead><tr><th>College</th><th>List price</th><th>Cost a year</th><th>Pay after 5 years</th><th>Admits</th><th>Get your own price</th></tr></thead>
-        <tbody>{[home, ...list.filter((c) => c.id !== home.id)].map((c) => <tr key={c.id}><td>{c.name}<br /><small>{c.city}, {c.state}</small></td><td>{money(c.sticker)}</td><td><b>{text(cost(c))}</b></td><td><b>{text(pay(c))}</b></td><td>{percent(c.admit)}</td><td><small>{c.calc ?? c.site}</small></td></tr>)}</tbody>
+        <tbody>{[home, ...list.filter((c) => c.id !== home.id)].map((c) => <tr key={c.id}><td>{c.name}<br /><small>{c.city}, {c.state}</small></td><td>{money(listPrice(c, home.state))}</td><td><b>{text(cost(c))}</b>{yearOf(cost(c))}</td><td><b>{text(pay(c))}</b></td><td>{percent(c.admit)}</td><td><small>{c.calc ?? c.site}</small></td></tr>)}</tbody>
       </table>
       <p><b>Next:</b> open each calculator with a parent and last year's tax return. It gives a price for your family, not an average.</p>
       <p><small>Source: College Scorecard, US Department of Education. under-sticker.vercel.app</small></p>

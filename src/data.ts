@@ -5,7 +5,8 @@ export type College = {
   pay: number | null; debt: number | null;
   /** Percent of graduates who work in the college's state. */
   stay: number | null;
-  sticker: number; site: string | null; calc: string | null;
+  /** Published yearly cost. For a public college this is for students from its state, and `away` is for everyone else. */
+  sticker: number; away: number | null; site: string | null; calc: string | null;
   /** Average yearly price after grants for each income band, or null. */
   net: (number | null)[];
   /** Students behind each price. */
@@ -28,16 +29,24 @@ export const PRICE_YEARS = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25
 export const SAN_JOSE_STATE = 122755;
 
 export type Price =
-  | { kind: "price"; value: number }
+  /** `year` is set when the price is older than the rest. */
+  | { kind: "price"; value: number; year?: string }
   | { kind: "unknown"; why: string };
+
+export const listPrice = (c: College, homeState: string) => (c.public && c.state !== homeState ? c.away ?? c.sticker : c.sticker);
 
 /** What a student living in `homeState` can be told about this college's price. */
 export function priceFor(c: College, band: number, homeState: string): Price {
   if (c.public && c.state !== homeState)
     return { kind: "unknown", why: "The federal price for public colleges only covers students who live in that state. From out of state it is usually much higher." };
   const value = c.net[band];
-  if (value === null)
+  if (value === null) {
+    // The 2024-25 file has no negative prices, where earlier years had dozens, and leaves some big groups blank.
+    // So the year before is shown instead, and labeled. Below $0 means grants covered more than the whole cost.
+    const before = c.past[band][3];
+    if ((c.n[band] ?? 0) >= 10 && before !== null) return { kind: "price", value: Math.max(0, before), year: PRICE_YEARS[3] };
     return { kind: "unknown", why: "Fewer than 10 students at this income were counted, or the college reported no price." };
+  }
   return { kind: "price", value };
 }
 

@@ -25,6 +25,8 @@ export default function PriceMap(p: Props) {
   const tags = useRef(new Map<number, Tag>());
   const props = useRef(p);
   props.current = p;
+  /** Where the map was before a college was opened. */
+  const before = useRef<{ center: maplibregl.LngLat; zoom: number } | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -84,6 +86,7 @@ export default function PriceMap(p: Props) {
       const { x, y } = m.project([c.lon, c.lat]);
       if (x < 30 || y < 26 || x > w - 30 || y > h - 12) continue;
       const forced = c.id === home.id || c.id === active;
+      if (!forced && x < 330 && y < 84) continue;
       if (!forced && (x > w - 60 && y < 110 || taken.some(([tx, ty, reach]) => Math.abs(tx - x) < reach && Math.abs(ty - y) < 31))) continue;
       if (!forced && value(c).kind === "unknown") continue;
       taken.push([c.id === home.id ? Math.max(x, 96) : x, y, c.id === home.id ? 130 : 70]); show.add(c.id);
@@ -134,7 +137,11 @@ export default function PriceMap(p: Props) {
 
   useEffect(() => { if (ready) layout(); }, [ready, p.colleges, p.home, p.visible, p.active, p.value, p.standing]);
   useEffect(() => {
-    if (ready && p.focus) map.current!.easeTo({ center: [p.focus.lon, p.focus.lat], zoom: Math.max(map.current!.getZoom(), 6.5), duration: 900 });
+    const m = map.current;
+    if (!ready || !m) return;
+    if (!p.focus) { if (before.current) m.easeTo({ ...before.current, duration: 900 }); before.current = null; return; }
+    before.current ??= { center: m.getCenter(), zoom: m.getZoom() };
+    map.current!.easeTo({ center: [p.focus.lon, p.focus.lat], zoom: Math.max(map.current!.getZoom(), 6.5), duration: 900 });
   }, [ready, p.focus]);
 
   return (
@@ -146,4 +153,4 @@ export default function PriceMap(p: Props) {
 }
 
 export const shortName = (n: string) =>
-  n.replace(/^The University of Texas at /, "UT ").replace("California State Polytechnic University-", "Cal Poly ").replace(/^Virginia Polytechnic.*/, "Virginia Tech").replace(/^California State University-/, "Cal State ").replace(/^University of California-/, "UC ").replace(/ State University\b.*$/, " State").replace(/^University of (?=\w+$)/, "U of ").replace(/-Main Campus$/, "");
+  n.replace(/^The University of Texas at /, "UT ").replace("California State Polytechnic University-", "Cal Poly ").replace(/^Virginia Polytechnic.*/, "Virginia Tech").replace(/^California State University-/, "Cal State ").replace(/^University of California-/, "UC ").replace(/ State University\b.*$/, " State").replace(/^University of /, "U of ").replace(/-(Main Campus|Ann Arbor|College Station)$/, "");

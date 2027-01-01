@@ -26,20 +26,23 @@ phrases, owner = [], []
 for i, p in enumerate(programs):
     for t in [p["name"]] + [a.strip() for a in alias.get(p["cip"], "").split(",") if a.strip()]:
         phrases.append(t); owner.append(i)
+# Jobs people usually train for without a bachelor's degree. They belong to no program, so owner is -1.
+for t in json.load(open(f"{here}/trades.json")):
+    phrases.append(t); owner.append(-1)
 V = np.array([embed(t) for t in phrases])
 json.dump(dict(owner=owner, dim=V.shape[1]), open(f"{D}/majors.json", "w"), separators=(",", ":"))
 np.round(V / np.abs(V).max() * 127).astype(np.int8).tofile(f"{D}/majors.bin")
 
 # Near-ties go to the degree more colleges offer.
 COMMON = 0.03
-edge = np.array([COMMON * np.log10(len(programs[i]["at"])) for i in owner])
+edge = np.array([COMMON * np.log10(len(programs[i]["at"])) if i >= 0 else 0 for i in owner])
 own = np.array(owner); hit1 = hit3 = 0
 tests = json.load(open(f"{here}/{sys.argv[3] if len(sys.argv) > 3 else 'major_test_phrases.json'}"))
 for q, ok in tests:
     s = V @ embed(q) + edge
     best = {}
     for j in np.argsort(-s):
-        best.setdefault(programs[own[j]]["cip"], s[j])
+        best.setdefault(programs[own[j]]["cip"] if own[j] >= 0 else "trade", s[j])
         if len(best) == 3: break
     top = list(best)
     hit1 += top[0] in ok; hit3 += any(t in ok for t in top)
