@@ -12,7 +12,6 @@ p { margin: 0; }
 ul { list-style: none; margin: 0; padding: 0; }
 s { color: var(--gray); }
 .muted { color: var(--gray); }
-.sub .link { color: var(--ink); font-weight: 700; }
 .link { text-decoration: underline; text-underline-offset: 2px; }
 .broken { padding: 48px; }
 
@@ -97,6 +96,10 @@ main { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
 .save { position: absolute; top: 9px; right: 4px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: var(--radius); color: var(--gray); }
 .save:hover { color: var(--ink); }
 .save-on { color: var(--green); }
+.group { margin-top: 20px; }
+.group h2 { padding: 0 12px 8px; }
+.group h2 span { margin-left: 8px; font-weight: 400; color: var(--gray); }
+.group .more { margin-top: 12px; }
 .also { margin: 28px 0 8px; }
 .more { margin-top: 24px; border: 1px solid var(--ink); border-radius: var(--radius); padding: 11px 16px; font-weight: 500; }
 .more:hover { background: var(--fill); }

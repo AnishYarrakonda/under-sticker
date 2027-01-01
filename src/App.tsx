@@ -10,7 +10,7 @@ import Popover from "./Popover";
 import MajorSearch from "./MajorSearch";
 import { readLink, writeLink } from "./link";
 
-const PAGE = 20;
+const PAGE = 20, GROUP = 6;
 const ADMIT = [{ v: 0, t: "Any admit rate" }, { v: 0.25, t: "Admits 25% or more" }, { v: 0.5, t: "Admits 50% or more" }];
 const MODES: { id: Mode; label: string }[] = [{ id: "cost", label: "Costs less" }, { id: "pay", label: "Earns more" }, { id: "both", label: "Both" }];
 
@@ -32,7 +32,7 @@ export default function App() {
   const [hover, setHover] = useState<number | null>(null);
   const [openId, setOpenId] = useState<number | null>(first.openId);
   const [saved, setSaved] = useState<number[]>(first.saved);
-  const [limit, setLimit] = useState(PAGE);
+  const [shownIn, setShownIn] = useState<Record<string, number>>({});
   const left = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function App() {
       })
       .catch(() => setBroken(true));
   }, []);
-  useEffect(() => setLimit(PAGE), [mode, band, homeId, admit, major]);
+  useEffect(() => setShownIn({}), [mode, band, homeId, admit, major]);
   // The address follows the view. Opening a college adds a step, so the browser's Back button returns to the list.
   const shown = useRef(first.openId);
   useEffect(() => {
@@ -109,8 +109,7 @@ export default function App() {
     const pricier = pool.filter((c) => standing(c, "pay") === "over").sort((a, b) => b.sticker - a.sticker).slice(0, 8);
     const top = [...colleges].sort((a, b) => b.sticker - a.sticker).slice(0, 50);
     const paid = colleges.map(pay).filter((p) => p.kind === "price").length, mine = pay(home);
-    return { wins, pricier, rest, topUnder: top.filter((c) => visible.has(c.id) && standing(c, "cost") === "under").length,
-      likely: Object.fromEntries(MODES.map((m) => [m.id, wins[m.id].filter((c) => c.admit !== null && c.admit >= 0.5).length])) as Record<Mode, number>, paid,
+    return { wins, pricier, rest, topUnder: top.filter((c) => visible.has(c.id) && standing(c, "cost") === "under").length, paid,
       rank: mine.kind === "price" ? colleges.filter((c) => amount(pay(c)) > mine.value).length + 1 : null };
   }, [colleges, home, visible, standing, cost, pay]);
 
@@ -119,10 +118,10 @@ export default function App() {
 
   if (broken) return <p className="broken">The data didn't load. Check your connection and <button className="link" onClick={() => location.reload()}>try again</button>.</p>;
 
-  const beaten = view?.wins[mode] ?? [], spare = view?.rest[mode] ?? [], list = beaten.length ? beaten : spare;
+  const beaten = view?.wins[mode] ?? [], spare = view?.rest[mode] ?? [], list = beaten.length ? beaten : spare, groups = byChance(list, admit > 0);
   const mine = majorPay?.get(homeId), level = home ? living[home.state] : undefined;
-  const row = (c: College, isHome = false) => (
-    <Row key={c.id} c={c} cost={cost(c)} pay={pay(c)} home={isHome} saved={saved.includes(c.id)}
+  const row = (c: College, isHome = false, as: "li" | "div" = "li") => (
+    <Row key={c.id} as={as} c={c} cost={cost(c)} pay={pay(c)} home={isHome} saved={saved.includes(c.id)}
       open={() => show(c.id)} save={() => toggleSave(c.id)} hover={setHover} />
   );
 
@@ -172,16 +171,24 @@ export default function App() {
               <p className="sub">{spare.length && !beaten.length ? (mode === "cost" ? "Here are the lowest prices we do have." : mode === "pay" ? "Here are the colleges whose graduates earn the most." : pay(home).kind === "unknown" ? "Here are cheaper colleges, highest pay first." : "Here are colleges that pay more, lowest price first.")
                 : mode === "cost" ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country are on this list.` : "None of the 50 highest list prices in the country are on this list.")
                 : view.rank ? `${shortName(home.name)} ranks ${ordinal(view.rank)} of ${view.paid.toLocaleString()} for pay${major !== null ? ` in ${inText(majorName(programs[major]))}` : ""}.` : "Try another major, or another college to compare with."}
-                {beaten.length > 5 && admit < 0.5 && (view.likely[mode] ? <> <button className="link" onClick={() => setAdmit(0.5)}>{view.likely[mode]} admit at least half of applicants</button>.</> : beaten.every((c) => c.admit !== null) && ` All ${beaten.length} colleges here turn away more than half of applicants.`)}
                 {mode === "pay" && mine?.stay != null && level && level > 105 && !adjust && ` ${mine.stay}% of these graduates work in ${home.state}, where prices run ${Math.round(level - 100)}% above average.`}</p>
               {mode !== "cost" && <label className="adjust"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />Adjust pay for living costs</label>}
               <div className="list">
                 <div className="cols"><span>College</span><span>Avg. cost</span><span>Pay, 5 years on</span></div>
-                <ul>{row(home, true)}{list.slice(0, limit).map((c) => row(c))}</ul>
+                {row(home, true, "div")}
+              {groups.map((g) => {
+                const n = shownIn[g.title] ?? (groups.length > 1 ? GROUP : PAGE);
+                return (
+                  <section key={g.title} className="group">
+                    {g.title && <h2>{g.title}<span>{g.list.length}</span></h2>}
+                    <ul>{g.list.slice(0, n).map((c) => row(c))}</ul>
+                    {g.list.length > n && <button className="more" onClick={() => setShownIn({ ...shownIn, [g.title]: n + PAGE })}>Show more</button>}
+                  </section>
+                );
+              })}
               </div>
-              {!list.length && <p className="empty">{empty(mode, admit, major)}</p>}
-              {list.length > limit && <button className="more" onClick={() => setLimit(limit + PAGE)}>Show more</button>}
-              {mode === "pay" && view.pricier.length > 0 && list.length <= limit && <>
+              {!beaten.length && !spare.length && <p className="empty">{empty(mode, admit, major)}</p>}
+              {mode === "pay" && view.pricier.length > 0 && list.length <= PAGE && <>
                 <h2 className="also">Highest list prices whose graduates earn less</h2>
                 <ul>{view.pricier.map((c) => row(c))}</ul>
               </>}
@@ -206,6 +213,16 @@ const empty = (mode: Mode, admit: number, major: number | null) =>
   admit ? `No college that admits ${admit * 100}% or more ${mode === "both" ? "wins on both" : mode === "cost" ? "costs less" : "pays more"}. ${major === null ? "Pick a major, or allow any admit rate." : "Allow any admit rate, or clear the major."}`
     : major !== null ? "No other college wins here. Try another major." : "No other college wins here.";
 
+/** Colleges a student is more likely to get into come first. */
+function byChance(list: College[], filtered: boolean) {
+  if (filtered) return list.length ? [{ title: "", list }] : [];
+  return [
+    { title: "Admit at least half of applicants", list: list.filter((c) => c.admit !== null && c.admit >= 0.5) },
+    { title: "Turn away more than half", list: list.filter((c) => c.admit !== null && c.admit < 0.5) },
+    { title: "Don't report an admit rate", list: list.filter((c) => c.admit === null) },
+  ].filter((g) => g.list.length);
+}
+
 function heading(mode: Mode, n: number, home: College, cost: Price, pay: Price) {
   const name = shortName(home.name), some = `${n.toLocaleString()} ${n === 1 ? "college" : "colleges"}`;
   if (mode !== "pay" && cost.kind === "unknown") return `We can't tell what ${name} costs at this income`;
@@ -217,16 +234,16 @@ function heading(mode: Mode, n: number, home: College, cost: Price, pay: Price) 
 
 function Amount({ p }: { p: Price }) { return p.kind === "price" ? <Rolling value={p.value} /> : <span className="cant">Can't tell</span>; }
 
-function Row({ c, cost, pay, home, saved, open, save, hover }: { c: College; cost: Price; pay: Price; home: boolean; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
+function Row({ as: Tag, c, cost, pay, home, saved, open, save, hover }: { as: "li" | "div"; c: College; cost: Price; pay: Price; home: boolean; saved: boolean; open: () => void; save: () => void; hover: (id: number | null) => void }) {
   return (
-    <li className={"row-c" + (home ? " row-home" : "")} onMouseEnter={() => hover(c.id)} onMouseLeave={() => hover(null)}>
+    <Tag className={"row-c" + (home ? " row-home" : "")} onMouseEnter={() => hover(c.id)} onMouseLeave={() => hover(null)}>
       <button data-id={c.id} className="row-open" onClick={open} onFocus={() => hover(c.id)} onBlur={() => hover(null)}>
         <span className="who"><strong>{c.name}</strong><span className="muted">{home ? "Your comparison" : `${c.city}, ${c.state}`}{c.admit !== null && ` · admits ${percent(c.admit)}`}</span>{c.grad !== null && c.grad < LOW_GRAD && <span className="low">Only {percent(c.grad)} graduate</span>}</span>
         <span className="num"><b><Amount p={cost} /></b><s>{money(c.sticker)}</s></span>
         <span className="num"><b><Amount p={pay} /></b></span>
       </button>
       {!home && <button className={"save" + (saved ? " save-on" : "")} aria-pressed={saved} aria-label={`${saved ? "Remove" : "Save"} ${c.name}`} onClick={save}><Bookmark size={18} fill={saved ? "currentColor" : "none"} aria-hidden /></button>}
-    </li>
+    </Tag>
   );
 }
 

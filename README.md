@@ -21,7 +21,7 @@ The list price of a college is rarely what a family pays, and the famous name is
 - Shows the average yearly price after grants at your income, and median pay five years after graduating, overall or for one major.
 - Opens any college to show the majors where its graduates rank highest in the country, its price at all five income levels, and typical loans.
 - Finds your major from your own words.
-- Points out how many of the cheaper colleges admit at least half of applicants, and flags any where under 40% graduate.
+- Lists colleges that admit at least half of applicants first, and flags any where under 40% graduate.
 - Keeps your view in the address, so you can send a result to a parent or counselor.
 - Prints a one-page list with a link to each college's own price calculator.
 - Says "Can't tell" when the data can't support an answer.
