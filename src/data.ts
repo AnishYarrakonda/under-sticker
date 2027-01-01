@@ -1,0 +1,99 @@
+export type College = {
+  id: number; name: string; city: string; state: string; lat: number; lon: number;
+  public: boolean; size: number; admit: number | null; grad: number | null;
+  /** Median pay of all graduates five years out. */
+  pay: number | null; debt: number | null;
+  /** Percent of graduates who work in the college's state. */
+  stay: number | null;
+  sticker: number; site: string | null; calc: string | null;
+  /** Average yearly price after grants for each income band, or null. */
+  net: (number | null)[];
+  /** Students behind each price. */
+  n: (number | null)[];
+  /** Price for each band over the last five years, oldest first. */
+  past: (number | null)[][];
+};
+/** `at` holds college positions. `pay` and `stay` line up with it: median pay five years out, percent working in state. */
+export type Program = { cip: string; name: string; at: number[]; pay: (number | null)[]; stay: (number | null)[] };
+export type Mode = "cost" | "pay" | "both";
+export type Photo = { author: string; license: string; licenseUrl: string; page: string };
+
+export const BANDS = [
+  { short: "Under $30k", long: "$30,000 or less" },
+  { short: "$30k to $48k", long: "$30,001 to $48,000" },
+  { short: "$48k to $75k", long: "$48,001 to $75,000" },
+  { short: "$75k to $110k", long: "$75,001 to $110,000" },
+  { short: "Over $110k", long: "more than $110,000" },
+];
+export const PRICE_YEARS = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"];
+export const SAN_JOSE_STATE = 122755;
+
+export type Price =
+  | { kind: "price"; value: number }
+  | { kind: "unknown"; why: string };
+
+/** What a student living in `homeState` can be told about this college's price. */
+export function priceFor(c: College, band: number, homeState: string): Price {
+  if (c.public && c.state !== homeState)
+    return { kind: "unknown", why: "The federal price for public colleges only covers students who live in that state. From out of state it is usually much higher." };
+  const value = c.net[band];
+  if (value === null)
+    return { kind: "unknown", why: "Fewer than 10 students at this income were counted, or the college reported no price." };
+  return { kind: "price", value };
+}
+
+const NO_PAY = "The Department of Education hides pay when too few graduates were counted.";
+export type MajorRow = { pay: number | null; stay: number | null };
+/** Price level of each state, where 100 is the US average. */
+export type Living = Record<string, number>;
+
+/**
+ * Pay five years after a bachelor's degree, for one major or for everyone.
+ * With `living`, the share who stayed in the college's state is scaled by that state's
+ * prices. Where the others live isn't published, so they count at the US average.
+ */
+export function payFor(c: College, major: Map<number, MajorRow> | null, living: Living | null): Price {
+  const row: MajorRow | undefined = major ? major.get(c.id) : c;
+  if (!row?.pay) return { kind: "unknown", why: NO_PAY };
+  if (!living) return { kind: "price", value: row.pay };
+  const stay = row.stay ?? c.stay, prices = living[c.state];
+  if (stay == null || !prices) return { kind: "unknown", why: "There is no federal figure for where these graduates work or what living there costs." };
+  return { kind: "price", value: row.pay / ((stay / 100) * (prices / 100) + (1 - stay / 100)) };
+}
+
+export type Standing = "under" | "over" | "unknown";
+/** How a college does against the home college. "under" means it wins on what `mode` asks for. */
+export function compare(mode: Mode, cost: Price, pay: Price, homeCost: Price, homePay: Price): Standing {
+  const costs = cost.kind === "price" && homeCost.kind === "price" ? cost.value < homeCost.value : null;
+  const pays = pay.kind === "price" && homePay.kind === "price" ? pay.value > homePay.value : null;
+  if (mode !== "both") { const w = mode === "cost" ? costs : pays; return w === null ? "unknown" : w ? "under" : "over"; }
+  if (costs === false || pays === false) return "over";
+  return costs === null || pays === null ? "unknown" : "under";
+}
+
+/** Shorter program names for headings and chips. */
+export const majorName = (p: Program) => NAMES[p.cip] ?? p.name.split(/,|\/| and Related/)[0];
+const NAMES: Record<string, string> = {
+  "5138": "Nursing", "3101": "Recreation", "5131": "Nutrition and dietetics", "0901": "Communication", "5100": "Health sciences", "1107": "Computer science", "1419": "Mechanical engineering", "1408": "Civil engineering", "1312": "Elementary teaching", "1313": "Subject teaching", "5202": "Business management", "5203": "Accounting", "5208": "Finance",
+  "3105": "Kinesiology", "0301": "Environmental science", "1410": "Electrical engineering", "1402": "Aerospace engineering", "5004": "Design",
+  "1609": "Spanish, French and Italian", "2200": "Legal studies", "5005": "Theatre", "5006": "Film and photography", "5007": "Art", "1501": "Architectural technology",
+  "1405": "Biomedical engineering", "5109": "Health diagnostics and treatment", "5107": "Health administration", "5212": "Information systems", "2613": "Ecology and evolution",
+  "0909": "Advertising and public relations", "4006": "Geology", "4510": "Political science", "2602": "Biochemistry", "1110": "IT and cybersecurity", "4301": "Criminal justice",
+};
+export const ordinal = (n: number) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th");
+
+export const money = (n: number) => (n < 0 ? "-" : "") + "$" + Math.abs(Math.round(n)).toLocaleString("en-US");
+export const percent = (n: number | null) => (n === null ? "not reported" : Math.round(n * 100) + "%");
+
+export async function getJson<T>(url: string): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url} returned ${r.status}`);
+      return await r.json();
+    } catch (e) {
+      if (attempt === 2) throw e;
+      await new Promise((ok) => setTimeout(ok, 600 * (attempt + 1)));
+    }
+  }
+}
