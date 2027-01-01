@@ -17,7 +17,7 @@ The list price of a college is rarely what a family pays, and the famous name is
 
 ## What it does
 
-- Compares 1,551 four-year colleges with a public college you pick.
+- Compares 1,552 four-year colleges with a public college you pick.
 - Shows the average yearly price after grants at your income, and median pay five years after graduating, overall or for one major.
 - Opens any college to show the majors where its graduates rank highest in the country, its price at all five income levels, and typical loans.
 - Finds your major from your own words.
@@ -71,7 +71,7 @@ python scripts/build_data.py College_Scorecard_Raw_Data.zip SARPP.zip public/dat
 
 - These are averages, not promises. Use each college's own calculator before deciding.
 - Public college prices cover in-state students only, so public colleges in other states show "Can't tell".
-- 16 colleges that closed, are closing or merged are left out by hand, as of January 1, 2027. The list and its source are in [`scripts/closed.json`](scripts/closed.json). A closure announced later could still appear.
+- 15 colleges that closed, are closing or merged are left out by hand, as of January 1, 2027. The list and its source are in [`scripts/closed.json`](scripts/closed.json). A closure announced later could still appear.
 - Some branch campuses report pay together with their main campus, so they can share one figure.
 - Higher pay after one college doesn't prove the college caused it. Who enrolls and where they work matter too.
 

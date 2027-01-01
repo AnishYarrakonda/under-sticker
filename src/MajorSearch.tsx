@@ -36,7 +36,7 @@ export default function MajorSearch({ programs, chosen, choose, done }: { progra
         <p className="muted">Closest degree programs. Pick another if the first isn't right.</p>
         <ul className="ticks">{found.map((m) => <li key={m.program}><label><input type="radio" name="major" checked={chosen === m.program} onChange={() => choose(m.program)} />{majorName(programs[m.program])}<span className="muted">{programs[m.program].at.length} colleges</span></label></li>)}</ul>
         <button type="button" className="secondary" onClick={done}>Show colleges</button>
-      </> : <p>Can't tell what you mean by that. Try naming a job or a subject.</p>)}
+      </> : <p>Can't tell what you mean by that. Try naming a job or a subject in English.</p>)}
     </form>
   );
 }

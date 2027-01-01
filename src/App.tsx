@@ -16,6 +16,7 @@ const MODES: { id: Mode; label: string }[] = [{ id: "cost", label: "Costs less" 
 
 const LOW_GRAD = 0.4;
 const first = readLink(location.search);
+history.scrollRestoration = "manual";
 
 export default function App() {
   const [colleges, setColleges] = useState<College[] | null>(null);
@@ -53,7 +54,7 @@ export default function App() {
   useEffect(() => {
     if (!colleges) return;
     const url = writeLink({ mode, band, homeId, admit, major: major === null ? null : programs[major].cip, adjust, openId, saved });
-    if (openId && openId !== shown.current) history.pushState(null, "", url); else history.replaceState(null, "", url);
+    if (openId && !shown.current) history.pushState({ opened: true }, "", url); else history.replaceState(history.state, "", url);
     shown.current = openId;
   }, [colleges, programs, mode, band, homeId, admit, major, adjust, openId, saved]);
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function App() {
 
   // Opening a college shows its top. Going back returns to the same place in the list.
   const listAt = useRef(0);
-  const show = (id: number | null) => { if (!openId) listAt.current = window.scrollY; setOpenId(id); };
+  const show = (id: number | null) => { if (!openId) listAt.current = window.scrollY; if (!id && history.state?.opened) history.back(); else setOpenId(id); };
   const firstRun = useRef(true), lastOpen = useRef<number | null>(null);
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
@@ -103,13 +104,14 @@ export default function App() {
     const rest: Record<Mode, College[]> = {
       cost: cost(home).kind === "price" ? [] : known(cost).sort((a, b) => amount(cost(a)) - amount(cost(b))),
       pay: pay(home).kind === "price" ? [] : known(pay).sort((a, b) => amount(pay(b)) - amount(pay(a))),
-      both: [],
+      both: pay(home).kind === "unknown" ? known(pay).filter((c) => standing(c, "cost") === "under").sort((a, b) => amount(pay(b)) - amount(pay(a)))
+        : cost(home).kind === "unknown" ? known(cost).filter((c) => standing(c, "pay") === "under").sort((a, b) => amount(cost(a)) - amount(cost(b))) : [],
     };
     const pricier = pool.filter((c) => standing(c, "pay") === "over").sort((a, b) => b.sticker - a.sticker).slice(0, 8);
     const top = [...colleges].sort((a, b) => b.sticker - a.sticker).slice(0, 50);
     const paid = colleges.map(pay).filter((p) => p.kind === "price").length, mine = pay(home);
     return { wins, pricier, rest, topUnder: top.filter((c) => visible.has(c.id) && standing(c, "cost") === "under").length,
-      likely: Object.fromEntries(MODES.map((m) => [m.id, wins[m.id].filter((c) => (c.admit ?? 0) >= 0.5).length])) as Record<Mode, number>, paid,
+      likely: Object.fromEntries(MODES.map((m) => [m.id, wins[m.id].filter((c) => c.admit !== null && c.admit >= 0.5).length])) as Record<Mode, number>, paid,
       rank: mine.kind === "price" ? colleges.filter((c) => amount(pay(c)) > mine.value).length + 1 : null };
   }, [colleges, home, visible, standing, cost, pay]);
 
@@ -129,14 +131,14 @@ export default function App() {
     <>
       <header className="top">
         <div className="bar">
-          <a className="brand" href="/" aria-label="Under Sticker, start over"><img src="/favicon.svg" alt="" width="26" height="26" />Under Sticker</a>
+          <a className="brand" href="/" aria-label="Under Sticker, start over"><img src="/favicon.svg" alt="" width="26" height="26" /><span>Under Sticker<small>What college costs you, and what it pays</small></span></a>
           <fieldset className="income">
             <legend>Your family's yearly income</legend>
             {BANDS.map((b, i) => (
               <label key={i} className={i === band ? "on" : ""}><input type="radio" name="income" checked={i === band} onChange={() => setBand(i)} />{b.short}</label>
             ))}
           </fieldset>
-          <button className="print" disabled={!saved.length} onClick={() => window.print()}>
+          <button className="print" aria-label={saved.length ? undefined : "Save colleges to print"} disabled={!saved.length} onClick={() => window.print()}>
             <Printer size={18} aria-hidden /><span>{saved.length ? `Print my ${saved.length}` : "Save colleges to print"}</span>
           </button>
         </div>
@@ -168,14 +170,14 @@ export default function App() {
                 {MODES.map((m) => <button key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}<span>{view.wins[m.id].length.toLocaleString()}</span></button>)}
               </div>
               <h1>{heading(mode, beaten.length, home, cost(home), pay(home))}</h1>
-              <p className="sub">{spare.length && !beaten.length ? (mode === "cost" ? "Here are the lowest prices we do have." : "Here are the colleges whose graduates earn the most.")
+              <p className="sub">{spare.length && !beaten.length ? (mode === "cost" ? "Here are the lowest prices we do have." : mode === "pay" ? "Here are the colleges whose graduates earn the most." : pay(home).kind === "unknown" ? "Here are cheaper colleges, highest pay first." : "Here are colleges that pay more, lowest price first.")
                 : mode === "cost" ? (view.topUnder ? `${view.topUnder} of the 50 highest list prices in the country are on this list.` : "None of the 50 highest list prices in the country are on this list.")
                 : view.rank ? `${shortName(home.name)} ranks ${ordinal(view.rank)} of ${view.paid.toLocaleString()} for pay${major !== null ? ` in ${inText(majorName(programs[major]))}` : ""}.` : "Try another major, or another college to compare with."}
-                {beaten.length > 5 && admit < 0.5 && (view.likely[mode] ? <> <button className="link" onClick={() => setAdmit(0.5)}>{view.likely[mode]} admit at least half of applicants</button>.</> : ` All ${beaten.length} colleges here turn away more than half of applicants.`)}
+                {beaten.length > 5 && admit < 0.5 && (view.likely[mode] ? <> <button className="link" onClick={() => setAdmit(0.5)}>{view.likely[mode]} admit at least half of applicants</button>.</> : beaten.every((c) => c.admit !== null) && ` All ${beaten.length} colleges here turn away more than half of applicants.`)}
                 {mode === "pay" && mine?.stay != null && level && level > 105 && !adjust && ` ${mine.stay}% of these graduates work in ${home.state}, where prices run ${Math.round(level - 100)}% above average.`}</p>
               {mode !== "cost" && <label className="adjust"><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />Adjust pay for living costs</label>}
               <div className="list">
-                <div className="cols"><span>College</span><span>Cost a year</span><span>Pay, 5 years on</span></div>
+                <div className="cols"><span>College</span><span>Avg. cost</span><span>Pay, 5 years on</span></div>
                 <ul>{row(home, true)}{list.slice(0, limit).map((c) => row(c))}</ul>
               </div>
               {!list.length && <p className="empty">{empty(mode, admit, major)}</p>}
