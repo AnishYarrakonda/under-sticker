@@ -78,15 +78,15 @@ export default function PriceMap(p: Props) {
     const weight = (c: College) => c.id === home.id ? 3e6 : c.id === active ? 2e6
       : (standing(c) === "under" && props.current.mode !== "cost" ? 5e5 : 0) + c.sticker;
     order.sort((a, b) => weight(b) - weight(a));
-    const taken: [number, number][] = [], show = new Set<number>();
+    const taken: [number, number, number][] = [], show = new Set<number>();
     for (const c of order) {
       if (show.size >= MAX_TAGS) break;
       const { x, y } = m.project([c.lon, c.lat]);
       if (x < 30 || y < 26 || x > w - 30 || y > h - 12) continue;
       const forced = c.id === home.id || c.id === active;
-      if (!forced && (x > w - 60 && y < 110 || taken.some(([tx, ty]) => Math.abs(tx - x) < 70 && Math.abs(ty - y) < 31))) continue;
+      if (!forced && (x > w - 60 && y < 110 || taken.some(([tx, ty, reach]) => Math.abs(tx - x) < reach && Math.abs(ty - y) < 31))) continue;
       if (!forced && (value(c).kind === "unknown" || standing(c) === "unknown")) continue;
-      taken.push([x, y]); show.add(c.id);
+      taken.push([c.id === home.id ? Math.max(x, 96) : x, y, c.id === home.id ? 130 : 70]); show.add(c.id);
     }
     for (const [id, t] of tags.current) if (!show.has(id)) { t.stop(); t.marker.remove(); tags.current.delete(id); }
     for (const c of colleges) if (show.has(c.id)) paint(c, m);
@@ -146,4 +146,4 @@ export default function PriceMap(p: Props) {
 }
 
 export const shortName = (n: string) =>
-  n.replace(/^California State University-/, "Cal State ").replace(/^University of California-/, "UC ").replace(/ State University\b.*$/, " State").replace(/^University of (?=\w+$)/, "U of ").replace(/-Main Campus$/, "");
+  n.replace(/^The University of Texas at /, "UT ").replace("California State Polytechnic University-", "Cal Poly ").replace(/^Virginia Polytechnic.*/, "Virginia Tech").replace(/^California State University-/, "Cal State ").replace(/^University of California-/, "UC ").replace(/ State University\b.*$/, " State").replace(/^University of (?=\w+$)/, "U of ").replace(/-Main Campus$/, "");

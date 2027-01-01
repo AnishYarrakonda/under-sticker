@@ -1,3 +1,4 @@
+import type { Program } from "./data";
 import { wordpiece } from "./wordpiece";
 
 export type Match = { program: number; score: number };
@@ -5,11 +6,11 @@ type Reader = { read: (text: string) => Promise<Match[]> };
 let loading: Promise<Reader> | null = null;
 
 /** Loads the text model once. It runs in the browser, so what you type stays on your device. */
-export function loadReader(onProgress: (share: number) => void): Promise<Reader> {
-  return (loading ??= start(onProgress).catch((e) => { loading = null; throw e; }));
+export function loadReader(programs: Program[], onProgress: (share: number) => void): Promise<Reader> {
+  return (loading ??= start(programs, onProgress).catch((e) => { loading = null; throw e; }));
 }
 
-async function start(onProgress: (share: number) => void): Promise<Reader> {
+async function start(programs: Program[], onProgress: (share: number) => void): Promise<Reader> {
   const ort = await import("onnxruntime-web/wasm");
   ort.env.wasm.numThreads = 1;
   const get = async (url: string) => {
@@ -47,11 +48,14 @@ async function start(onProgress: (share: number) => void): Promise<Reader> {
         const score = dot / norms[i];
         if (score > (best.get(owner[i]) ?? -1)) best.set(owner[i], score);
       }
-      return [...best].map(([program, score]) => ({ program, score })).sort((a, b) => b.score - a.score).slice(0, 4);
+      // Near-ties go to the degree more colleges offer.
+      const edge = (m: Match) => m.score + COMMON * Math.log10(programs[m.program].at.length);
+      return [...best].map(([program, score]) => ({ program, score })).sort((a, b) => edge(b) - edge(a)).slice(0, 4);
     },
   };
 }
 
+const COMMON = 0.03;
 const MODEL_BYTES = 22_869_072;
 async function download(r: Response, onProgress: (share: number) => void) {
   const out = new Uint8Array(MODEL_BYTES), reader = r.body!.getReader();

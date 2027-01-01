@@ -10,14 +10,14 @@ export default function MajorSearch({ programs, chosen, choose, done }: { progra
   const [state, setState] = useState<"loading" | "ready" | "reading" | "failed">("loading");
   const [found, setFound] = useState<Match[] | null>(null);
 
-  const load = () => { setState("loading"); loadReader(setShare).then(() => setState("ready"), () => setState("failed")); };
+  const load = () => { setState("loading"); loadReader(programs, setShare).then(() => setState("ready"), () => setState("failed")); };
   useEffect(load, []);
 
   async function read(words: string) {
     if (!words.trim()) return;
     setText(words); setState("reading");
     try {
-      const matches = await (await loadReader(setShare)).read(words);
+      const matches = await (await loadReader(programs, setShare)).read(words);
       const good = matches.filter((m) => m.score >= TOO_WEAK);
       setFound(good);
       if (good.length) choose(good[0].program);
