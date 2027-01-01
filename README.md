@@ -70,7 +70,7 @@ python scripts/build_data.py College_Scorecard_Raw_Data.zip SARPP.zip public/dat
 | Living costs | Bureau of Economic Analysis, 2022 and 2023 | State level, so it understates expensive cities. |
 
 - These are averages, not promises. Use each college's own calculator before deciding.
-- For 22 college and income pairs, the 2024-25 price is blank even though 10 or more students were counted. They include MIT, Stanford and eight CUNY colleges, mostly for the lowest incomes. Earlier files had negative prices there, meaning grants covered more than the full cost, and this one has none. The app shows the 2023-24 price instead and labels it.
+- For 22 college and income pairs, the 2024-25 price is blank even though 10 or more students were counted. They include MIT, Stanford and seven CUNY colleges, mostly for the lowest incomes. Earlier files had negative prices there, meaning grants covered more than the full cost, and this one has none. The app shows the 2023-24 price instead and labels it.
 - Public college prices cover in-state students only, so public colleges in other states show "Can't tell".
 - 15 colleges that closed, are closing or merged are left out by hand, as of January 1, 2027. The list and its source are in [`scripts/closed.json`](scripts/closed.json). A closure announced later could still appear.
 - Some branch campuses report pay together with their main campus, so they can share one figure.
